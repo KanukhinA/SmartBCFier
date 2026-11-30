@@ -37,9 +37,10 @@ namespace Bcfier.Revit.Standalone
                 string addinDll = Path.Combine(path, "BCFier.Revit.Addin.dll");
                 string revitDll = Path.Combine(path, "Bcfier.Revit.dll");
 
-                // Имена кнопок стабильны: CommandId для KeyboardShortcuts.xml =
-                // CustomCtrl_%CustomCtrl_%CustomCtrl_%Add-Ins%{Loc.RibbonPanel}%BCFierSplit%BCFier
-                // и ...%BCFierQuickBcf (панель локализована: «Замечания BCF» / «BCF Remarks»).
+                // Отдельные PushButton (не Split): у пунктов SplitButton Revit часто
+                // не вызывает команду по KeyboardShortcuts. CommandId:
+                // CustomCtrl_%…%Add-Ins%{Loc.RibbonPanel}%BCFier
+                // CustomCtrl_%…%Add-Ins%{Loc.RibbonPanel}%BCFierQuickBcf
                 var mainData = new PushButtonData(
                     "BCFier",
                     Loc.RibbonButton,
@@ -58,17 +59,8 @@ namespace Bcfier.Revit.Standalone
                 quickData.Image = Bcfier.Revit.Entry.RibbonIcons.QuickBcf(16);
                 quickData.LargeImage = Bcfier.Revit.Entry.RibbonIcons.QuickBcf(32);
 
-                var splitData = new SplitButtonData("BCFierSplit", Loc.RibbonButton);
-                var split = panel.AddItem(splitData) as SplitButton;
-                if (split != null)
-                {
-                    split.ToolTip = Loc.RibbonTooltip;
-                    split.Image = mainData.Image;
-                    split.LargeImage = mainData.LargeImage;
-                    PushButton mainBtn = split.AddPushButton(mainData);
-                    split.AddPushButton(quickData);
-                    split.CurrentButton = mainBtn;
-                }
+                panel.AddItem(mainData);
+                panel.AddItem(quickData);
 
                 // Если другой add-in уже поставил WH_MOUSE_LL для .bcf, второй хук откроет файл дважды.
                 _dropHookEnabled = !IsForeignBcfDropHandlerPresent(application);

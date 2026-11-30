@@ -196,7 +196,8 @@ begin
       if Sid = '' then
         Continue;
       { Ignore our own future command ids }
-      if Pos('BCFierSplit%', Sid) > 0 then
+      { Свои команды (отдельные кнопки и старый Split) не считаем конфликтом }
+      if Pos('%BCFier', Sid) > 0 then
         Continue;
       Skeys := KsExtractAttr(Line, 'Shortcuts');
       if not KsShortcutListContains(Skeys, Key) then

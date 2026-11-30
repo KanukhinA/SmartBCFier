@@ -35,9 +35,8 @@ namespace Bcfier.Revit.Entry
         string dll = Path.Combine(_path, "Bcfier.Revit.dll");
         string assetsDll = Path.Combine(_path, "Bcfier.dll");
 
-        // CommandId (KeyboardShortcuts.xml):
-        // CustomCtrl_%CustomCtrl_%CustomCtrl_%Add-Ins%{Loc.RibbonPanel}%BCFierSplit%BCFier
-        // и ...%BCFierQuickBcf
+        // Отдельные кнопки: у подпунктов SplitButton хоткеи Revit часто не срабатывают.
+        // CommandId: …%Add-Ins%{Loc.RibbonPanel}%BCFier и …%BCFierQuickBcf
         var mainData = new PushButtonData("BCFier",
           Loc.RibbonButton,
           dll,
@@ -54,18 +53,8 @@ namespace Bcfier.Revit.Entry
         quickData.Image = RibbonIcons.QuickBcf(16);
         quickData.LargeImage = RibbonIcons.QuickBcf(32);
 
-        // SplitButton: основная панель + быстрый BCF в выпадающем списке
-        var splitData = new SplitButtonData("BCFierSplit", Loc.RibbonButton);
-        var split = panel.AddItem(splitData) as SplitButton;
-        if (split != null)
-        {
-          split.ToolTip = Loc.RibbonTooltip;
-          split.Image = mainData.Image;
-          split.LargeImage = mainData.LargeImage;
-          PushButton mainBtn = split.AddPushButton(mainData);
-          split.AddPushButton(quickData);
-          split.CurrentButton = mainBtn;
-        }
+        panel.AddItem(mainData);
+        panel.AddItem(quickData);
       }
       catch (Exception ex1)
       {

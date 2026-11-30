@@ -145,6 +145,10 @@ function Get-BcfierCommandIds {
     $panels = @($panelRu, 'BCF Remarks')
     $ids = New-Object System.Collections.Generic.List[string]
     foreach ($panel in $panels) {
+        # Актуальные id: отдельные PushButton на панели
+        $ids.Add("CustomCtrl_%CustomCtrl_%CustomCtrl_%Add-Ins%$panel%BCFier")
+        $ids.Add("CustomCtrl_%CustomCtrl_%CustomCtrl_%Add-Ins%$panel%BCFierQuickBcf")
+        # Старые id SplitButton — оставляем, чтобы не ломать уже прописанные хоткеи
         $ids.Add("CustomCtrl_%CustomCtrl_%CustomCtrl_%Add-Ins%$panel%BCFierSplit%BCFier")
         $ids.Add("CustomCtrl_%CustomCtrl_%CustomCtrl_%Add-Ins%$panel%BCFierSplit%BCFierQuickBcf")
     }
