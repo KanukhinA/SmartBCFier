@@ -234,5 +234,7 @@ Desktop.ini
 .cursor/skills/
 skills/
 
-# dist/ — релизные бинарники публикуются через GitHub Releases, не в git
-dist/
+# dist/: в git только SmartBCFier Setup.exe и ZIP; папки R*/Win и старые сборки — нет
+/dist/*
+!/dist/SmartBCFier-*-Setup.exe
+!/dist/SmartBCFier-*-R*.zip
