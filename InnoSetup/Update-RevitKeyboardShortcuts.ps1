@@ -55,10 +55,63 @@ function Write-ResultLog([string] $text) {
     Set-Content -LiteralPath $ResultLog -Value $text -Encoding UTF8
 }
 
+# QWERTY → ЙЦУКЕН (как в KeyboardShortcuts.xml Revit: VB#ми, SS#ыы)
+$script:LatinToRu = @{
+    'Q' = 'й'; 'W' = 'ц'; 'E' = 'у'; 'R' = 'к'; 'T' = 'е'; 'Y' = 'н'; 'U' = 'г'; 'I' = 'ш'; 'O' = 'щ'; 'P' = 'з'
+    'A' = 'ф'; 'S' = 'ы'; 'D' = 'в'; 'F' = 'а'; 'G' = 'п'; 'H' = 'р'; 'J' = 'о'; 'K' = 'л'; 'L' = 'д'
+    'Z' = 'я'; 'X' = 'ч'; 'C' = 'с'; 'V' = 'м'; 'B' = 'и'; 'N' = 'т'; 'M' = 'ь'
+}
+
 function Normalize-Shortcut([string] $s) {
     if ($null -eq $s) { return '' }
-    $s = $s.Trim().ToUpperInvariant() -replace '\s+', ''
-    return $s
+    $s = ($s.Trim() -replace '\s+', '')
+    if (-not $s) { return '' }
+    $chars = $s.ToCharArray()
+    for ($i = 0; $i -lt $chars.Length; $i++) {
+        $c = $chars[$i]
+        if ($c -ge 'a' -and $c -le 'z') {
+            $chars[$i] = [char]::ToUpperInvariant($c)
+        }
+        elseif ([int][char]$c -ge 0x0400 -and [int][char]$c -le 0x04FF) {
+            # Revit хранит кириллические хоткеи в нижнем регистре (ми, ыы)
+            $chars[$i] = [char]::ToLowerInvariant($c)
+        }
+    }
+    return -join $chars
+}
+
+function Get-CyrillicLayoutTwin([string] $shortcut) {
+    $shortcut = Normalize-Shortcut $shortcut
+    if (-not $shortcut) { return '' }
+    # Только простые буквенно-цифровые хоткеи без модификаторов (VB, SS, DI…)
+    if ($shortcut -notmatch '^[A-Z0-9]+$') { return '' }
+    $chars = New-Object System.Collections.Generic.List[char]
+    foreach ($ch in $shortcut.ToCharArray()) {
+        $key = [string]$ch
+        if ($script:LatinToRu.ContainsKey($key)) {
+            [void]$chars.Add([char]$script:LatinToRu[$key])
+        }
+        elseif ($ch -ge '0' -and $ch -le '9') {
+            [void]$chars.Add($ch)
+        }
+        else {
+            return ''
+        }
+    }
+    return -join $chars.ToArray()
+}
+
+# Латиница + кириллический дубль на тех же физических клавишах (VB#ми)
+function Expand-ShortcutLayouts([string] $shortcut) {
+    $n = Normalize-Shortcut $shortcut
+    if (-not $n) { return @() }
+    $list = New-Object System.Collections.Generic.List[string]
+    [void]$list.Add($n)
+    $twin = Get-CyrillicLayoutTwin $n
+    if ($twin -and ($twin -cne $n)) {
+        [void]$list.Add($twin)
+    }
+    return @($list)
 }
 
 function Get-ShortcutParts([string] $shortcutsAttr) {
@@ -71,12 +124,13 @@ function Get-ShortcutParts([string] $shortcutsAttr) {
 }
 
 function Join-ShortcutParts([string[]] $parts) {
-    $norm = @(
-        $parts |
-            ForEach-Object { Normalize-Shortcut $_ } |
-            Where-Object { $_ } |
-            Select-Object -Unique
-    )
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+    $norm = New-Object System.Collections.Generic.List[string]
+    foreach ($p in $parts) {
+        $n = Normalize-Shortcut $p
+        if (-not $n) { continue }
+        if ($seen.Add($n)) { [void]$norm.Add($n) }
+    }
     if ($norm.Count -eq 0) { return $null }
     return ($norm -join '#')
 }
@@ -108,20 +162,25 @@ function Ensure-ShortcutsRoot([xml] $doc) {
 }
 
 function Find-ItemsWithKey([xml] $doc, [string] $key) {
-    $key = Normalize-Shortcut $key
+    $keys = @(Expand-ShortcutLayouts $key)
+    if ($keys.Count -eq 0) { return @() }
     $result = @()
     foreach ($item in $doc.SelectNodes('/Shortcuts/ShortcutItem')) {
         $parts = Get-ShortcutParts $item.GetAttribute('Shortcuts')
-        if ($parts -contains $key) {
-            $result += $item
+        foreach ($k in $keys) {
+            if ($parts -ccontains $k) {
+                $result += $item
+                break
+            }
         }
     }
     return $result
 }
 
 function Remove-KeyFromItem([System.Xml.XmlElement] $item, [string] $key) {
-    $key = Normalize-Shortcut $key
-    $parts = @(Get-ShortcutParts $item.GetAttribute('Shortcuts') | Where-Object { $_ -ne $key })
+    $remove = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+    foreach ($k in Expand-ShortcutLayouts $key) { [void]$remove.Add($k) }
+    $parts = @(Get-ShortcutParts $item.GetAttribute('Shortcuts') | Where-Object { -not $remove.Contains($_) })
     $joined = Join-ShortcutParts $parts
     if ($null -eq $joined) {
         [void]$item.RemoveAttribute('Shortcuts')
@@ -132,12 +191,13 @@ function Remove-KeyFromItem([System.Xml.XmlElement] $item, [string] $key) {
 }
 
 function Set-ItemShortcut([System.Xml.XmlElement] $item, [string] $key) {
-    $key = Normalize-Shortcut $key
-    if (-not $key) {
+    $expanded = @(Expand-ShortcutLayouts $key)
+    if ($expanded.Count -eq 0) {
         [void]$item.RemoveAttribute('Shortcuts')
         return
     }
-    $item.SetAttribute('Shortcuts', $key)
+    # VB#ми / SS#ыы — латиница и кириллическая раскладка на тех же клавишах
+    $item.SetAttribute('Shortcuts', (Join-ShortcutParts $expanded))
 }
 
 function Ensure-CommandItem([xml] $doc, [string] $commandId) {

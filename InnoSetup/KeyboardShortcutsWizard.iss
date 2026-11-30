@@ -1,4 +1,4 @@
-{ Wizard page + post-install patch for Revit KeyboardShortcuts.xml
+﻿{ Wizard page + post-install patch for Revit KeyboardShortcuts.xml
   Included from SmartBcfier.iss ([Code] section)
   Defaults: BCF Remarks = VB, Quick BCF = SS }
 
@@ -26,13 +26,81 @@ var
   C: Char;
   T: string;
 begin
-  T := UpperCase(Trim(S));
+  { Латиницу в UPPER, кириллицу в lower — как в KeyboardShortcuts.xml Revit (VB#ми). }
+  T := Trim(S);
   Result := '';
   for I := 1 to Length(T) do
   begin
     C := T[I];
-    if C <> ' ' then
+    if C = ' ' then
+      Continue;
+    if (C >= 'a') and (C <= 'z') then
+      C := Chr(Ord(C) - 32)
+    else if (Ord(C) >= $0410) and (Ord(C) <= $042F) then
+      C := Chr(Ord(C) + 32) { А..Я → а..я }
+    else if Ord(C) = $0401 then
+      C := Chr($0451); { Ё → ё }
+    Result := Result + C;
+  end;
+end;
+
+{ ЙЦУКЕН-дубль для простой латинской комбинации (VB→ми, SS→ыы). }
+function KsCyrillicTwin(const Key: string): string;
+var
+  I: Integer;
+  C, Mapped: Char;
+  N: string;
+begin
+  Result := '';
+  N := KsNormalizeShortcut(Key);
+  if N = '' then Exit;
+  for I := 1 to Length(N) do
+  begin
+    C := N[I];
+    if (C >= '0') and (C <= '9') then
+    begin
       Result := Result + C;
+      Continue;
+    end;
+    if (C < 'A') or (C > 'Z') then
+    begin
+      Result := '';
+      Exit;
+    end;
+    case C of
+      'Q': Mapped := 'й';
+      'W': Mapped := 'ц';
+      'E': Mapped := 'у';
+      'R': Mapped := 'к';
+      'T': Mapped := 'е';
+      'Y': Mapped := 'н';
+      'U': Mapped := 'г';
+      'I': Mapped := 'ш';
+      'O': Mapped := 'щ';
+      'P': Mapped := 'з';
+      'A': Mapped := 'ф';
+      'S': Mapped := 'ы';
+      'D': Mapped := 'в';
+      'F': Mapped := 'а';
+      'G': Mapped := 'п';
+      'H': Mapped := 'р';
+      'J': Mapped := 'о';
+      'K': Mapped := 'л';
+      'L': Mapped := 'д';
+      'Z': Mapped := 'я';
+      'X': Mapped := 'ч';
+      'C': Mapped := 'с';
+      'V': Mapped := 'м';
+      'B': Mapped := 'и';
+      'N': Mapped := 'т';
+      'M': Mapped := 'ь';
+    else
+      begin
+        Result := '';
+        Exit;
+      end;
+    end;
+    Result := Result + Mapped;
   end;
 end;
 
@@ -61,18 +129,19 @@ end;
 
 function KsShortcutListContains(const ShortcutsAttr, Key: string): Boolean;
 var
-  Parts, Part: string;
+  Parts, Part, Twin: string;
   P: Integer;
 begin
   Result := False;
   if (ShortcutsAttr = '') or (Key = '') then Exit;
+  Twin := KsCyrillicTwin(Key);
   Parts := ShortcutsAttr + '#';
   while Parts <> '' do
   begin
     P := Pos('#', Parts);
     Part := KsNormalizeShortcut(Copy(Parts, 1, P - 1));
     Delete(Parts, 1, P);
-    if Part = Key then
+    if (Part = Key) or ((Twin <> '') and (Part = Twin)) then
     begin
       Result := True;
       Exit;
