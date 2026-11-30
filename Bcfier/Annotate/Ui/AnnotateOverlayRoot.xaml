@@ -1,0 +1,310 @@
+<UserControl
+  x:Class="Bcfier.Annotate.Ui.AnnotateOverlayRoot"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:ui="clr-namespace:Bcfier.Annotate.Ui"
+  Background="Transparent"
+  Focusable="True"
+  PreviewKeyDown="Root_PreviewKeyDown">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="pack://application:,,,/Bcfier;component/Annotate/Themes/Hud.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <Style x:Key="WidthPresetToggle" TargetType="ToggleButton">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Margin" Value="2" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ToggleButton">
+              <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="2">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Bd" Property="Background" Value="#22005E96" />
+                </Trigger>
+                <Trigger Property="IsChecked" Value="True">
+                  <Setter TargetName="Bd" Property="Background" Value="#44005E96" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <Grid x:Name="RootGrid" ClipToBounds="True">
+    <Image x:Name="FreezeImage" Stretch="Fill" IsHitTestVisible="False" />
+
+    <Path x:Name="DimPath" Fill="#661A2330" IsHitTestVisible="False" />
+
+    <Canvas x:Name="SelectLayer"
+            Background="Transparent"
+            MouseLeftButtonDown="Select_MouseDown"
+            MouseMove="Select_MouseMove"
+            MouseLeftButtonUp="Select_MouseUp"
+            MouseRightButtonDown="Select_RightDown" />
+    <Rectangle
+      x:Name="SelRect"
+      Stroke="#FF0DA9CA"
+      StrokeThickness="2"
+      Fill="Transparent"
+      Visibility="Collapsed"
+      IsHitTestVisible="False" />
+
+    <Border
+      x:Name="CanvasFrame"
+      Visibility="Collapsed"
+      BorderBrush="#FF0DA9CA"
+      BorderThickness="1"
+      Background="Transparent"
+      HorizontalAlignment="Left"
+      VerticalAlignment="Top">
+      <Grid>
+        <ui:AnnotateCanvas x:Name="CanvasHost" />
+        <Canvas x:Name="TextEditLayer" IsHitTestVisible="False">
+          <TextBox
+            x:Name="EditBox"
+            Visibility="Collapsed"
+            MinWidth="24"
+            Background="#00FFFFFF"
+            BorderBrush="#FF0DA9CA"
+            BorderThickness="1"
+            Padding="0"
+            AcceptsReturn="True"
+            FontWeight="Bold"
+            CaretBrush="#FF1A2330" />
+        </Canvas>
+      </Grid>
+    </Border>
+
+    <!-- Future Cap–like: vertical tool rail anchored to selection edge -->
+    <Border
+      x:Name="ToolRailHost"
+      Visibility="Collapsed"
+      HorizontalAlignment="Left"
+      VerticalAlignment="Top"
+      Padding="6,8"
+      Background="{StaticResource HudBrush.Glass}"
+      BorderBrush="{StaticResource HudBrush.GlassBorder}"
+      BorderThickness="1"
+      CornerRadius="{StaticResource HudRadius}">
+      <Border.Effect>
+        <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.25" Color="#7A8496" />
+      </Border.Effect>
+      <StackPanel x:Name="ToolRail" Orientation="Vertical" HorizontalAlignment="Center" />
+    </Border>
+
+    <!-- Compact chrome strip under/above the crop -->
+    <Border
+      x:Name="ChromeHost"
+      Visibility="Collapsed"
+      HorizontalAlignment="Left"
+      VerticalAlignment="Top"
+      Padding="10,8"
+      Background="{StaticResource HudBrush.Glass}"
+      BorderBrush="{StaticResource HudBrush.GlassBorder}"
+      BorderThickness="1"
+      CornerRadius="{StaticResource HudRadius}">
+      <Border.Effect>
+        <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.25" Color="#7A8496" />
+      </Border.Effect>
+      <!-- WrapPanel: on a narrow crop/monitor the strip grows past the crop and wraps instead of clipping -->
+      <WrapPanel x:Name="ChromeStrip" Orientation="Horizontal" VerticalAlignment="Center">
+        <StackPanel x:Name="SwatchPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0" />
+
+        <Rectangle Width="1" Height="28" Margin="6,4" Fill="{StaticResource HudBrush.GlassBorder}" />
+
+        <StackPanel x:Name="WidthPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0">
+          <StackPanel x:Name="WidthPresets" Orientation="Horizontal" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <StackPanel x:Name="TextPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed">
+          <TextBlock Text="Aa" VerticalAlignment="Center" Margin="0,0,6,0"
+                     Foreground="{StaticResource SpBrush.Muted}" FontSize="12"
+                     FontWeight="SemiBold" />
+          <ComboBox x:Name="FontSizeCombo" Style="{StaticResource HudFontSizeCombo}"
+                    VerticalAlignment="Center" />
+        </StackPanel>
+
+        <StackPanel x:Name="ArrowPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed">
+          <Rectangle Width="1" Height="28" Margin="2,4,8,4" Fill="{StaticResource HudBrush.GlassBorder}" />
+          <ToggleButton x:Name="ArrowTapered" Style="{StaticResource HudToolButton}" ToolTip="Tapered" Click="ArrowStyle_Click" Tag="Tapered" />
+          <ToggleButton x:Name="ArrowFilled" Style="{StaticResource HudToolButton}" ToolTip="Filled" Click="ArrowStyle_Click" Tag="Filled" />
+          <ToggleButton x:Name="ArrowOpen" Style="{StaticResource HudToolButton}" ToolTip="Open" Click="ArrowStyle_Click" Tag="Open" />
+          <ToggleButton x:Name="ArrowConcave" Style="{StaticResource HudToolButton}" ToolTip="Concave" Click="ArrowStyle_Click" Tag="Concave" />
+          <ToggleButton x:Name="ArrowDouble" Style="{StaticResource HudToolButton}" ToolTip="Double-headed" Click="ArrowDouble_Click" />
+        </StackPanel>
+
+        <Rectangle Width="1" Height="28" Margin="6,4" Fill="{StaticResource HudBrush.GlassBorder}" />
+
+        <Button x:Name="UndoBtn" Style="{StaticResource HudGhostButton}" ToolTip="Отменить (Ctrl+Z)" Click="Undo_Click" Width="36" Height="36" />
+        <Button x:Name="RedoBtn" Style="{StaticResource HudGhostButton}" ToolTip="Повторить (Ctrl+Y)" Click="Redo_Click" Width="36" Height="36" />
+        <Button x:Name="GearBtn" Style="{StaticResource HudGhostButton}" ToolTip="Настройки" Click="Gear_Click" Width="36" Height="36" />
+
+        <Border
+          x:Name="CopySplitHost"
+          Margin="4,0,0,0"
+          Background="#E6FFFFFF"
+          BorderBrush="{StaticResource HudBrush.GlassBorder}"
+          BorderThickness="1"
+          CornerRadius="20">
+          <Grid>
+            <StackPanel Orientation="Horizontal">
+              <Button x:Name="CopyBtn" Style="{StaticResource HudGhostSplitMainButton}" ToolTip="Copy" Click="Copy_Click" />
+              <StackPanel x:Name="CopyMenuPanel" Orientation="Horizontal">
+                <Rectangle Width="1" Margin="0,10" Fill="{StaticResource HudBrush.GlassBorder}" />
+                <Button x:Name="CopyMenuBtn" Style="{StaticResource HudGhostSplitChevronButton}" Click="CopyMenu_Click" ToolTip="…">
+                  <Path
+                    Width="8"
+                    Height="5"
+                    Stretch="Uniform"
+                    Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                    Data="M0,0 L8,0 L4,5 Z" />
+                </Button>
+              </StackPanel>
+            </StackPanel>
+            <Popup
+              x:Name="CopyFlyout"
+              PlacementTarget="{Binding ElementName=CopySplitHost}"
+              Placement="Top"
+              StaysOpen="False"
+              AllowsTransparency="True"
+              HorizontalOffset="-40"
+              VerticalOffset="-8">
+              <Border
+                Background="{StaticResource HudBrush.Glass}"
+                BorderBrush="{StaticResource HudBrush.GlassBorder}"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="6"
+                MinWidth="260">
+                <StackPanel>
+                  <Button x:Name="CopyImageBtn" Style="{StaticResource HudFlyoutItem}" Click="CopyImage_Click">
+                    <TextBlock x:Name="CopyImageText" TextWrapping="Wrap" />
+                  </Button>
+                  <Button x:Name="CopyFileBtn" Style="{StaticResource HudFlyoutItem}" Click="CopyFile_Click">
+                    <TextBlock x:Name="CopyFileText" TextWrapping="Wrap" />
+                  </Button>
+                  <Button x:Name="CopyFileWithImageBtn" Style="{StaticResource HudFlyoutItem}" Click="CopyFileWithImage_Click">
+                    <TextBlock x:Name="CopyFileWithImageText" TextWrapping="Wrap" />
+                  </Button>
+                </StackPanel>
+              </Border>
+            </Popup>
+          </Grid>
+        </Border>
+
+        <Border
+          x:Name="SaveSplitHost"
+          Margin="4,0,0,0"
+          Background="{StaticResource SpBrush.Primary}"
+          CornerRadius="20">
+          <Grid>
+            <StackPanel Orientation="Horizontal">
+              <Button x:Name="SaveBtn" Style="{StaticResource HudSplitMainButton}" ToolTip="Save" Click="Save_Click" />
+              <StackPanel x:Name="SaveMenuPanel" Orientation="Horizontal">
+                <Rectangle Width="1" Margin="0,10" Fill="#55FFFFFF" />
+                <Button x:Name="SaveMenuBtn" Style="{StaticResource HudSplitChevronButton}" Click="SaveMenu_Click" ToolTip="…">
+                  <Path
+                    Width="8"
+                    Height="5"
+                    Stretch="Uniform"
+                    Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                    Data="M0,0 L8,0 L4,5 Z" />
+                </Button>
+              </StackPanel>
+            </StackPanel>
+            <Popup
+              x:Name="SaveFlyout"
+              PlacementTarget="{Binding ElementName=SaveSplitHost}"
+              Placement="Top"
+              StaysOpen="False"
+              AllowsTransparency="True"
+              HorizontalOffset="-40"
+              VerticalOffset="-8">
+              <Border
+                Background="{StaticResource HudBrush.Glass}"
+                BorderBrush="{StaticResource HudBrush.GlassBorder}"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="6"
+                MinWidth="260">
+                <StackPanel>
+                  <Button x:Name="SaveCurrentBtn" Style="{StaticResource HudFlyoutItem}" Click="SaveCurrent_Click" Visibility="Collapsed">
+                    <TextBlock x:Name="SaveCurrentText" TextWrapping="Wrap" />
+                  </Button>
+                  <Button x:Name="SaveNewBtn" Style="{StaticResource HudFlyoutItem}" Click="SaveNew_Click">
+                    <TextBlock x:Name="SaveNewText" TextWrapping="Wrap" />
+                  </Button>
+                  <Button x:Name="SaveFileBtn" Style="{StaticResource HudFlyoutItem}" Click="SaveFile_Click">
+                    <TextBlock x:Name="SaveFileText" TextWrapping="Wrap" />
+                  </Button>
+                  <Button x:Name="SaveFileWithImageBtn" Style="{StaticResource HudFlyoutItem}" Click="SaveFileWithImage_Click">
+                    <TextBlock x:Name="SaveFileWithImageText" TextWrapping="Wrap" />
+                  </Button>
+                </StackPanel>
+              </Border>
+            </Popup>
+          </Grid>
+        </Border>
+
+        <Button x:Name="CloseBtn" Style="{StaticResource HudGhostButton}" ToolTip="Cancel" Click="Close_Click" Width="36" Height="36" Margin="8,0,0,0" />
+      </WrapPanel>
+    </Border>
+
+    <Popup
+      x:Name="GearPopup"
+      PlacementTarget="{Binding ElementName=GearBtn}"
+      Placement="Top"
+      StaysOpen="False"
+      AllowsTransparency="True"
+      VerticalOffset="-8">
+      <Border
+        Background="{StaticResource HudBrush.Glass}"
+        BorderBrush="{StaticResource HudBrush.GlassBorder}"
+        BorderThickness="1"
+        CornerRadius="12"
+        Padding="14"
+        MinWidth="340"
+        MaxWidth="420">
+        <Border.Effect>
+          <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.25" Color="#7A8496" />
+        </Border.Effect>
+        <StackPanel>
+          <TextBlock Text="Настройки Quick BCF" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,10"
+                     Foreground="{StaticResource SpBrush.Foreground}" />
+          <TextBlock x:Name="GearAuthorLabel" Margin="0,0,0,4" Foreground="{StaticResource SpBrush.Muted}" FontSize="12" />
+          <TextBox x:Name="AuthorBox" Margin="0,0,0,10" Padding="6,4" />
+          <TextBlock x:Name="GearTitleLabel" Margin="0,0,0,4" Foreground="{StaticResource SpBrush.Muted}" FontSize="12" />
+          <TextBox x:Name="TitleBox" Margin="0,0,0,10" Padding="6,4" />
+          <TextBlock x:Name="GearStatusLabel" Margin="0,0,0,4" Foreground="{StaticResource SpBrush.Muted}" FontSize="12" />
+          <ComboBox x:Name="StatusBox" Margin="0,0,0,10" />
+          <TextBlock x:Name="GearFolderLabel" Margin="0,0,0,4" Foreground="{StaticResource SpBrush.Muted}" FontSize="12"
+                     Text="Папка сохранения по умолчанию" />
+          <Grid Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="FolderBox" Grid.Column="0" Padding="6,4" VerticalContentAlignment="Center" />
+            <Button x:Name="FolderBrowseBtn" Grid.Column="1" Content="…" Width="36" Height="28" Margin="6,0,0,0"
+                    Click="FolderBrowse_Click" Cursor="Hand"
+                    Background="#E6FFFFFF" BorderBrush="{StaticResource HudBrush.GlassBorder}" BorderThickness="1" />
+          </Grid>
+          <TextBlock x:Name="GearExportFormatLabel" Margin="0,0,0,4" Foreground="{StaticResource SpBrush.Muted}" FontSize="12" />
+          <ComboBox x:Name="ExportFormatBox" Margin="0,0,0,12" />
+          <Button x:Name="GearSaveBtn" Content="OK" HorizontalAlignment="Right" Padding="14,6" Click="GearSave_Click"
+                  Background="{StaticResource SpBrush.Primary}" Foreground="White" BorderThickness="0" Cursor="Hand" />
+        </StackPanel>
+      </Border>
+    </Popup>
+  </Grid>
+</UserControl>

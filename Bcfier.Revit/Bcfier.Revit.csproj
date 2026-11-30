@@ -1,0 +1,53 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TreatAsLocalProperty>Platform</TreatAsLocalProperty>
+    <Platform Condition="'$(Platform)' == 'Any CPU' Or '$(Platform)' == ''">AnyCPU</Platform>
+    <OutputType>Library</OutputType>
+    <RootNamespace>Bcfier.Revit</RootNamespace>
+    <AssemblyName>Bcfier.Revit</AssemblyName>
+    <IncludePackageReferencesDuringMarkupCompilation>true</IncludePackageReferencesDuringMarkupCompilation>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\AssemblyVersionInfo.cs" Link="AssemblyVersionInfo.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Bcfier\Bcfier.csproj">
+      <SetConfiguration Condition="'$(TargetFramework)' == 'net8.0-windows' And '$(Configuration)' == 'R2026'">Configuration=R2026</SetConfiguration>
+      <SetConfiguration Condition="'$(TargetFramework)' == 'net8.0-windows' And '$(Configuration)' != 'R2026'">Configuration=R2025</SetConfiguration>
+      <SetConfiguration Condition="'$(TargetFramework)' != 'net8.0-windows'">Configuration=$(Configuration)</SetConfiguration>
+      <SetPlatform>Platform=AnyCPU</SetPlatform>
+      <SetTargetFramework Condition="'$(TargetFramework)' != ''">TargetFramework=$(TargetFramework)</SetTargetFramework>
+      <SetTargetFramework Condition="'$(TargetFramework)' == '' And ('$(Configuration)' == 'R2025' Or '$(Configuration)' == 'R2026')">TargetFramework=net8.0-windows</SetTargetFramework>
+      <SetTargetFramework Condition="'$(TargetFramework)' == '' And '$(Configuration)' != 'R2025' And '$(Configuration)' != 'R2026'">TargetFramework=net48</SetTargetFramework>
+    </ProjectReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="@(RevitApiReference)" Condition="'@(RevitApiReference)' != ''" />
+  </ItemGroup>
+
+  <Target Name="BuildProjectReferencesForMarkupCompile"
+          BeforeTargets="MarkupCompilePass1"
+          Condition="'@(ProjectReference)' != '' And '$(DesignTimeBuild)' != 'true' And '$(TargetFramework)' != '' And '$(_BcfSkipThisTfm)' != 'true'">
+    <MSBuild Projects="@(ProjectReference)"
+             Targets="Build"
+             Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework);BuildProjectReferences=false" />
+  </Target>
+
+  <ItemGroup>
+    <Compile Remove="Entry\AppMain.cs" />
+    <Compile Remove="Entry\CmdMain.cs" />
+    <Compile Remove="Entry\ExtAppBcfier.cs" />
+    <None Remove="Bcfier.Revit.addin" />
+    <None Remove="packages.config" />
+    <None Remove="App.config" />
+    <None Remove="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\icon.ico" />
+  </ItemGroup>
+</Project>

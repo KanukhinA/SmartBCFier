@@ -1,0 +1,496 @@
+{ Wizard page + post-install patch for Revit KeyboardShortcuts.xml
+  Included from SmartBcfier.iss ([Code] section)
+  Defaults: BCF Remarks = VB, Quick BCF = SS }
+
+var
+  KsPage: TWizardPage;
+  KsEnableCheck: TNewCheckBox;
+  KsBcfLabel: TNewStaticText;
+  KsBcfEdit: TNewEdit;
+  KsBcfConflictLabel: TNewStaticText;
+  KsBcfReassignLabel: TNewStaticText;
+  KsBcfReassignEdit: TNewEdit;
+  KsQuickLabel: TNewStaticText;
+  KsQuickEdit: TNewEdit;
+  KsQuickConflictLabel: TNewStaticText;
+  KsQuickReassignLabel: TNewStaticText;
+  KsQuickReassignEdit: TNewEdit;
+  KsInfoLabel: TNewStaticText;
+  KsBcfConflictId: string;
+  KsQuickConflictId: string;
+  KsUpdatingUi: Boolean;
+
+function KsNormalizeShortcut(const S: string): string;
+var
+  I: Integer;
+  C: Char;
+  T: string;
+begin
+  T := UpperCase(Trim(S));
+  Result := '';
+  for I := 1 to Length(T) do
+  begin
+    C := T[I];
+    if C <> ' ' then
+      Result := Result + C;
+  end;
+end;
+
+function KsIsRevitComponentSelected: Boolean;
+begin
+  Result :=
+    WizardIsComponentSelected('revit2022') or
+    WizardIsComponentSelected('revit2023') or
+    WizardIsComponentSelected('revit2025') or
+    WizardIsComponentSelected('revit2026');
+end;
+
+function KsGetSelectedYears: string;
+begin
+  Result := '';
+  if WizardIsComponentSelected('revit2022') then Result := Result + '2022;';
+  if WizardIsComponentSelected('revit2023') then Result := Result + '2023;';
+  if WizardIsComponentSelected('revit2025') then Result := Result + '2025;';
+  if WizardIsComponentSelected('revit2026') then Result := Result + '2026;';
+end;
+
+function KsShortcutsPath(const Year: string): string;
+begin
+  Result := ExpandConstant('{userappdata}') + '\Autodesk\Revit\Autodesk Revit ' + Year + '\KeyboardShortcuts.xml';
+end;
+
+function KsShortcutListContains(const ShortcutsAttr, Key: string): Boolean;
+var
+  Parts, Part: string;
+  P: Integer;
+begin
+  Result := False;
+  if (ShortcutsAttr = '') or (Key = '') then Exit;
+  Parts := ShortcutsAttr + '#';
+  while Parts <> '' do
+  begin
+    P := Pos('#', Parts);
+    Part := KsNormalizeShortcut(Copy(Parts, 1, P - 1));
+    Delete(Parts, 1, P);
+    if Part = Key then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+function KsExtractAttr(const Line, AttrName: string): string;
+var
+  Needle, Rest: string;
+  P1, P2: Integer;
+begin
+  Result := '';
+  Needle := AttrName + '="';
+  P1 := Pos(Needle, Line);
+  if P1 = 0 then Exit;
+  Rest := Copy(Line, P1 + Length(Needle), MaxInt);
+  P2 := Pos('"', Rest);
+  if P2 = 0 then Exit;
+  Result := Copy(Rest, 1, P2 - 1);
+end;
+
+{ Returns first conflicting CommandId|CommandName across selected years. }
+function KsFindConflict(const Key: string; var OutId, OutName: string): Boolean;
+var
+  Years, Year, Path, Line, Sid, Sname, Skeys: string;
+  Lines: TArrayOfString;
+  I, P: Integer;
+begin
+  Result := False;
+  OutId := '';
+  OutName := '';
+  if Key = '' then Exit;
+
+  Years := KsGetSelectedYears;
+  while Years <> '' do
+  begin
+    P := Pos(';', Years);
+    Year := Copy(Years, 1, P - 1);
+    Delete(Years, 1, P);
+    Path := KsShortcutsPath(Year);
+    if not FileExists(Path) then
+      Continue;
+    if not LoadStringsFromFile(Path, Lines) then
+      Continue;
+    for I := 0 to GetArrayLength(Lines) - 1 do
+    begin
+      Line := Lines[I];
+      if Pos('<ShortcutItem', Line) = 0 then
+        Continue;
+      Sid := KsExtractAttr(Line, 'CommandId');
+      if Sid = '' then
+        Continue;
+      { Ignore our own future command ids }
+      if Pos('BCFierSplit%', Sid) > 0 then
+        Continue;
+      Skeys := KsExtractAttr(Line, 'Shortcuts');
+      if not KsShortcutListContains(Skeys, Key) then
+        Continue;
+      Sname := KsExtractAttr(Line, 'CommandName');
+      OutId := Sid;
+      if Sname <> '' then
+        OutName := Sname
+      else
+        OutName := Sid;
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+procedure KsSetConflictControls(
+  const Key: string;
+  ConflictLabel: TNewStaticText;
+  ReassignLabel: TNewStaticText;
+  ReassignEdit: TNewEdit;
+  var ConflictId: string);
+var
+  Id, Name: string;
+begin
+  if KsFindConflict(Key, Id, Name) then
+  begin
+    ConflictId := Id;
+    ConflictLabel.Caption := ExpandConstant('{cm:KsConflictOccupied}') + ' ' + Name;
+    ConflictLabel.Font.Color := clMaroon;
+    ReassignLabel.Visible := True;
+    ReassignEdit.Visible := True;
+    if not ReassignEdit.Enabled then
+      ReassignEdit.Enabled := True;
+  end
+  else
+  begin
+    ConflictId := '';
+    ConflictLabel.Caption := ExpandConstant('{cm:KsConflictFree}');
+    ConflictLabel.Font.Color := clGreen;
+    ReassignLabel.Visible := False;
+    ReassignEdit.Visible := False;
+    ReassignEdit.Text := '';
+  end;
+end;
+
+procedure KsRefreshConflicts;
+var
+  BcfKey, QuickKey: string;
+begin
+  if KsUpdatingUi or (KsPage = nil) then Exit;
+  if not KsEnableCheck.Checked then
+  begin
+    KsBcfConflictLabel.Caption := '';
+    KsQuickConflictLabel.Caption := '';
+    KsBcfReassignLabel.Visible := False;
+    KsBcfReassignEdit.Visible := False;
+    KsQuickReassignLabel.Visible := False;
+    KsQuickReassignEdit.Visible := False;
+    Exit;
+  end;
+
+  BcfKey := KsNormalizeShortcut(KsBcfEdit.Text);
+  QuickKey := KsNormalizeShortcut(KsQuickEdit.Text);
+  KsSetConflictControls(BcfKey, KsBcfConflictLabel, KsBcfReassignLabel, KsBcfReassignEdit, KsBcfConflictId);
+  KsSetConflictControls(QuickKey, KsQuickConflictLabel, KsQuickReassignLabel, KsQuickReassignEdit, KsQuickConflictId);
+end;
+
+procedure KsEnableCheckClick(Sender: TObject);
+begin
+  KsBcfEdit.Enabled := KsEnableCheck.Checked;
+  KsQuickEdit.Enabled := KsEnableCheck.Checked;
+  KsRefreshConflicts;
+end;
+
+procedure KsShortcutEditChange(Sender: TObject);
+begin
+  KsRefreshConflicts;
+end;
+
+procedure KsCreatePage;
+var
+  TopY: Integer;
+begin
+  KsUpdatingUi := True;
+  KsPage := CreateCustomPage(
+    wpSelectComponents,
+    ExpandConstant('{cm:KsPageCaption}'),
+    ExpandConstant('{cm:KsPageDescription}'));
+
+  TopY := ScaleY(8);
+  KsEnableCheck := TNewCheckBox.Create(KsPage);
+  KsEnableCheck.Parent := KsPage.Surface;
+  KsEnableCheck.Left := ScaleX(0);
+  KsEnableCheck.Top := TopY;
+  KsEnableCheck.Width := KsPage.SurfaceWidth;
+  KsEnableCheck.Caption := ExpandConstant('{cm:KsEnable}');
+  KsEnableCheck.Checked := True;
+  KsEnableCheck.OnClick := @KsEnableCheckClick;
+
+  TopY := TopY + ScaleY(28);
+  KsInfoLabel := TNewStaticText.Create(KsPage);
+  KsInfoLabel.Parent := KsPage.Surface;
+  KsInfoLabel.Left := ScaleX(0);
+  KsInfoLabel.Top := TopY;
+  KsInfoLabel.Width := KsPage.SurfaceWidth;
+  KsInfoLabel.Height := ScaleY(32);
+  KsInfoLabel.WordWrap := True;
+  KsInfoLabel.Caption := ExpandConstant('{cm:KsInfo}');
+
+  TopY := TopY + ScaleY(40);
+  KsBcfLabel := TNewStaticText.Create(KsPage);
+  KsBcfLabel.Parent := KsPage.Surface;
+  KsBcfLabel.Left := ScaleX(0);
+  KsBcfLabel.Top := TopY + ScaleY(3);
+  KsBcfLabel.Caption := ExpandConstant('{cm:KsBcfLabel}');
+
+  KsBcfEdit := TNewEdit.Create(KsPage);
+  KsBcfEdit.Parent := KsPage.Surface;
+  KsBcfEdit.Left := ScaleX(200);
+  KsBcfEdit.Top := TopY;
+  KsBcfEdit.Width := ScaleX(80);
+  KsBcfEdit.Text := 'VB';
+  KsBcfEdit.MaxLength := 32;
+  KsBcfEdit.OnChange := @KsShortcutEditChange;
+
+  TopY := TopY + ScaleY(28);
+  KsBcfConflictLabel := TNewStaticText.Create(KsPage);
+  KsBcfConflictLabel.Parent := KsPage.Surface;
+  KsBcfConflictLabel.Left := ScaleX(0);
+  KsBcfConflictLabel.Top := TopY;
+  KsBcfConflictLabel.Width := KsPage.SurfaceWidth;
+  KsBcfConflictLabel.Caption := '';
+
+  TopY := TopY + ScaleY(22);
+  KsBcfReassignLabel := TNewStaticText.Create(KsPage);
+  KsBcfReassignLabel.Parent := KsPage.Surface;
+  KsBcfReassignLabel.Left := ScaleX(16);
+  KsBcfReassignLabel.Top := TopY + ScaleY(3);
+  KsBcfReassignLabel.Caption := ExpandConstant('{cm:KsReassignLabel}');
+  KsBcfReassignLabel.Visible := False;
+
+  KsBcfReassignEdit := TNewEdit.Create(KsPage);
+  KsBcfReassignEdit.Parent := KsPage.Surface;
+  KsBcfReassignEdit.Left := ScaleX(200);
+  KsBcfReassignEdit.Top := TopY;
+  KsBcfReassignEdit.Width := ScaleX(80);
+  KsBcfReassignEdit.MaxLength := 32;
+  KsBcfReassignEdit.Visible := False;
+
+  TopY := TopY + ScaleY(36);
+  KsQuickLabel := TNewStaticText.Create(KsPage);
+  KsQuickLabel.Parent := KsPage.Surface;
+  KsQuickLabel.Left := ScaleX(0);
+  KsQuickLabel.Top := TopY + ScaleY(3);
+  KsQuickLabel.Caption := ExpandConstant('{cm:KsQuickLabel}');
+
+  KsQuickEdit := TNewEdit.Create(KsPage);
+  KsQuickEdit.Parent := KsPage.Surface;
+  KsQuickEdit.Left := ScaleX(200);
+  KsQuickEdit.Top := TopY;
+  KsQuickEdit.Width := ScaleX(80);
+  KsQuickEdit.Text := 'SS';
+  KsQuickEdit.MaxLength := 32;
+  KsQuickEdit.OnChange := @KsShortcutEditChange;
+
+  TopY := TopY + ScaleY(28);
+  KsQuickConflictLabel := TNewStaticText.Create(KsPage);
+  KsQuickConflictLabel.Parent := KsPage.Surface;
+  KsQuickConflictLabel.Left := ScaleX(0);
+  KsQuickConflictLabel.Top := TopY;
+  KsQuickConflictLabel.Width := KsPage.SurfaceWidth;
+  KsQuickConflictLabel.Caption := '';
+
+  TopY := TopY + ScaleY(22);
+  KsQuickReassignLabel := TNewStaticText.Create(KsPage);
+  KsQuickReassignLabel.Parent := KsPage.Surface;
+  KsQuickReassignLabel.Left := ScaleX(16);
+  KsQuickReassignLabel.Top := TopY + ScaleY(3);
+  KsQuickReassignLabel.Caption := ExpandConstant('{cm:KsReassignLabel}');
+  KsQuickReassignLabel.Visible := False;
+
+  KsQuickReassignEdit := TNewEdit.Create(KsPage);
+  KsQuickReassignEdit.Parent := KsPage.Surface;
+  KsQuickReassignEdit.Left := ScaleX(200);
+  KsQuickReassignEdit.Top := TopY;
+  KsQuickReassignEdit.Width := ScaleX(80);
+  KsQuickReassignEdit.MaxLength := 32;
+  KsQuickReassignEdit.Visible := False;
+
+  KsUpdatingUi := False;
+end;
+
+function KsValidateShortcutText(const S, FieldName: string): Boolean;
+var
+  N: string;
+  I: Integer;
+  C: Char;
+begin
+  Result := False;
+  N := KsNormalizeShortcut(S);
+  if N = '' then
+  begin
+    MsgBox(FmtMessage(ExpandConstant('{cm:KsErrEmpty}'), [FieldName]), mbError, MB_OK);
+    Exit;
+  end;
+  for I := 1 to Length(N) do
+  begin
+    C := N[I];
+    { Allow A-Z, 0-9, + and common modifier words already uppercased as CTRL+... }
+    if not (((C >= 'A') and (C <= 'Z')) or ((C >= '0') and (C <= '9')) or (C = '+')) then
+    begin
+      MsgBox(FmtMessage(ExpandConstant('{cm:KsErrInvalid}'), [FieldName, N]), mbError, MB_OK);
+      Exit;
+    end;
+  end;
+  Result := True;
+end;
+
+function KsShouldSkipPage: Boolean;
+begin
+  Result := not KsIsRevitComponentSelected;
+end;
+
+function KsValidatePage: Boolean;
+var
+  BcfKey, QuickKey, ReBcf, ReQuick: string;
+begin
+  Result := True;
+  if KsShouldSkipPage then Exit;
+  if not KsEnableCheck.Checked then Exit;
+
+  if not KsValidateShortcutText(KsBcfEdit.Text, ExpandConstant('{cm:KsBcfLabel}')) then
+  begin
+    Result := False;
+    WizardForm.ActiveControl := KsBcfEdit;
+    Exit;
+  end;
+  if not KsValidateShortcutText(KsQuickEdit.Text, ExpandConstant('{cm:KsQuickLabel}')) then
+  begin
+    Result := False;
+    WizardForm.ActiveControl := KsQuickEdit;
+    Exit;
+  end;
+
+  BcfKey := KsNormalizeShortcut(KsBcfEdit.Text);
+  QuickKey := KsNormalizeShortcut(KsQuickEdit.Text);
+  if BcfKey = QuickKey then
+  begin
+    MsgBox(ExpandConstant('{cm:KsErrSame}'), mbError, MB_OK);
+    Result := False;
+    Exit;
+  end;
+
+  KsRefreshConflicts;
+
+  if (KsBcfConflictId <> '') and (KsBcfReassignEdit.Visible) then
+  begin
+    ReBcf := KsNormalizeShortcut(KsBcfReassignEdit.Text);
+    if ReBcf <> '' then
+    begin
+      if not KsValidateShortcutText(KsBcfReassignEdit.Text, ExpandConstant('{cm:KsReassignLabel}')) then
+      begin
+        Result := False;
+        Exit;
+      end;
+      if (ReBcf = BcfKey) or (ReBcf = QuickKey) then
+      begin
+        MsgBox(ExpandConstant('{cm:KsErrReassignClash}'), mbError, MB_OK);
+        Result := False;
+        Exit;
+      end;
+    end;
+  end;
+
+  if (KsQuickConflictId <> '') and (KsQuickReassignEdit.Visible) then
+  begin
+    ReQuick := KsNormalizeShortcut(KsQuickReassignEdit.Text);
+    if ReQuick <> '' then
+    begin
+      if not KsValidateShortcutText(KsQuickReassignEdit.Text, ExpandConstant('{cm:KsReassignLabel}')) then
+      begin
+        Result := False;
+        Exit;
+      end;
+      if (ReQuick = BcfKey) or (ReQuick = QuickKey) then
+      begin
+        MsgBox(ExpandConstant('{cm:KsErrReassignClash}'), mbError, MB_OK);
+        Result := False;
+        Exit;
+      end;
+    end;
+  end;
+end;
+
+function KsBuildReassignArgs: string;
+var
+  ReBcf, ReQuick: string;
+begin
+  Result := '';
+  if KsBcfConflictId <> '' then
+  begin
+    ReBcf := KsNormalizeShortcut(KsBcfReassignEdit.Text);
+    Result := Result + ' -Reassign "' + KsBcfConflictId + '=' + ReBcf + '"';
+  end;
+  if KsQuickConflictId <> '' then
+  begin
+    ReQuick := KsNormalizeShortcut(KsQuickReassignEdit.Text);
+    Result := Result + ' -Reassign "' + KsQuickConflictId + '=' + ReQuick + '"';
+  end;
+end;
+
+function KsBuildYearsArgs: string;
+var
+  Years, Year: string;
+  P: Integer;
+begin
+  Result := '';
+  Years := KsGetSelectedYears;
+  while Years <> '' do
+  begin
+    P := Pos(';', Years);
+    Year := Copy(Years, 1, P - 1);
+    Delete(Years, 1, P);
+    Result := Result + ' -Years ' + Year;
+  end;
+end;
+
+procedure KsApplyShortcuts;
+var
+  ScriptPath, Cmd, BcfKey, QuickKey: string;
+  ResultCode: Integer;
+begin
+  if not KsIsRevitComponentSelected then Exit;
+  if (KsEnableCheck = nil) or (not KsEnableCheck.Checked) then Exit;
+
+  BcfKey := KsNormalizeShortcut(KsBcfEdit.Text);
+  QuickKey := KsNormalizeShortcut(KsQuickEdit.Text);
+  if (BcfKey = '') or (QuickKey = '') then Exit;
+
+  ExtractTemporaryFile('Update-RevitKeyboardShortcuts.ps1');
+  ScriptPath := ExpandConstant('{tmp}\Update-RevitKeyboardShortcuts.ps1');
+
+  Cmd :=
+    '-NoProfile -ExecutionPolicy Bypass -File "' + ScriptPath + '"' +
+    KsBuildYearsArgs +
+    ' -BcfShortcut "' + BcfKey + '"' +
+    ' -QuickShortcut "' + QuickKey + '"' +
+    KsBuildReassignArgs;
+
+  if not Exec('powershell.exe', Cmd, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  begin
+    Log('Keyboard shortcuts: failed to start PowerShell');
+    MsgBox(ExpandConstant('{cm:KsApplyFailed}'), mbError, MB_OK);
+    Exit;
+  end;
+
+  if ResultCode <> 0 then
+  begin
+    Log('Keyboard shortcuts: PowerShell exit code ' + IntToStr(ResultCode));
+    MsgBox(ExpandConstant('{cm:KsApplyFailed}'), mbError, MB_OK);
+    Exit;
+  end;
+
+  Log('Keyboard shortcuts applied: BCF=' + BcfKey + ' Quick=' + QuickKey);
+end;

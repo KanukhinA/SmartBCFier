@@ -1,0 +1,31 @@
+Smart BCFier
+=============
+
+This product is a fork of BCFier and includes third-party components.
+
+BCFier (original)
+-----------------
+Copyright (c) 2013–2016 Matteo Cominetti
+https://github.com/teocomi/BCFier
+Licensed under the GNU General Public License v3.
+
+Smart BCFier modifications
+--------------------------
+Copyright (c) Kanukhin A.
+Distributed under the GNU General Public License v3 (see LICENSE).
+
+Annotate / screenshot markup
+----------------------------
+Portions inspired by or adapted from Sitch-related annotation UI patterns.
+See comments under Bcfier/Annotate/. Respect the licenses of those upstream sources
+(typically MIT where noted in file headers).
+
+Icons
+-----
+Database icon used for “Send to DB”: Magnific / Flaticon
+https://www.flaticon.com/free-icons/database
+
+Other dependencies
+------------------
+NuGet packages referenced by the solution (e.g. Newtonsoft.Json, ClosedXML,
+PdfSharp and others) retain their own licenses; see their package metadata.

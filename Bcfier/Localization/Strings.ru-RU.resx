@@ -1,0 +1,508 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="SettingsTitle" xml:space="preserve"><value>Настройки</value></data>
+  <data name="Save" xml:space="preserve"><value>Сохранить</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Отмена</value></data>
+  <data name="Close" xml:space="preserve"><value>Закрыть</value></data>
+  <data name="Add" xml:space="preserve"><value>Добавить</value></data>
+  <data name="AddIssue" xml:space="preserve"><value>Добавить замечание</value></data>
+  <data name="BatchAdd" xml:space="preserve"><value>Пакетное добавление</value></data>
+  <data name="OpenBcf" xml:space="preserve"><value>Открыть BCF</value></data>
+  <data name="SaveBcf" xml:space="preserve"><value>Сохранить BCF</value></data>
+  <data name="SaveAs" xml:space="preserve"><value>Сохранить как...</value></data>
+  <data name="SaveAsWithImage" xml:space="preserve"><value>Сохранить BCF и изображение...</value></data>
+  <data name="DefaultBcfExportFormat" xml:space="preserve"><value>Формат сохранения / копирования по умолчанию</value></data>
+  <data name="ExportFormatBcf" xml:space="preserve"><value>Только BCF</value></data>
+  <data name="ExportFormatBcfWithImage" xml:space="preserve"><value>BCF и изображение</value></data>
+  <data name="SaveAsTooltip" xml:space="preserve"><value>Сохранить (Ctrl+S)</value></data>
+  <data name="SaveAsMenuTooltip" xml:space="preserve"><value>Другие форматы сохранения</value></data>
+  <data name="CopyBcfTooltip" xml:space="preserve"><value>Копировать в буфер (Ctrl+C)</value></data>
+  <data name="NewBcf" xml:space="preserve"><value>Новый BCF</value></data>
+  <data name="Merge" xml:space="preserve"><value>Объединить</value></data>
+  <data name="Settings" xml:space="preserve"><value>Настройки</value></data>
+  <data name="Help" xml:space="preserve"><value>Справка</value></data>
+  <data name="Language" xml:space="preserve"><value>Язык:</value></data>
+  <data name="CreationAuthor" xml:space="preserve"><value>Автор:</value></data>
+  <data name="AssignedTo" xml:space="preserve"><value>Ответственный:</value></data>
+  <data name="AssigneePlaceholder" xml:space="preserve"><value>Исполнитель</value></data>
+  <data name="DueDate" xml:space="preserve"><value>Срок выполнения:</value></data>
+  <data name="Priority" xml:space="preserve"><value>Приоритет</value></data>
+  <data name="Labels" xml:space="preserve"><value>Метки</value></data>
+  <data name="SelectAll" xml:space="preserve"><value>Выбрать все</value></data>
+  <data name="DeselectAll" xml:space="preserve"><value>Снять все</value></data>
+  <data name="ElementsList" xml:space="preserve"><value>Элементы</value></data>
+  <data name="SelectInModel" xml:space="preserve"><value>Выделить в модели</value></data>
+  <data name="SelectAllInModel" xml:space="preserve"><value>Выделить все</value></data>
+  <data name="SelectInModelTip" xml:space="preserve"><value>Выделить в модели. Ctrl+клик добавляет к текущему выделению</value></data>
+  <data name="SelectAllInModelTip" xml:space="preserve"><value>Выделить в модели все элементы этого вида</value></data>
+  <data name="TooManyComponents" xml:space="preserve"><value>Выбрано более 1000 элементов. Уменьшите выбор для стабильной работы.</value></data>
+  <data name="TooManyViewElements" xml:space="preserve"><value>В видимой области скриншота более 100 элементов. Укажите Id элемента/элементов вручную.</value></data>
+  <data name="ManualElementIdsHint" xml:space="preserve"><value>Id элемента/элементов через пробел, запятую или точку с запятой</value></data>
+  <data name="TopicStatuses" xml:space="preserve"><value>Статусы замечаний:</value></data>
+  <data name="StatusNameColumn" xml:space="preserve"><value>Имя</value></data>
+  <data name="StatusColorColumn" xml:space="preserve"><value>Цвет</value></data>
+  <data name="PickStatusColorTip" xml:space="preserve"><value>Квадрат — палитра; в поле можно вставить код #RRGGBB</value></data>
+  <data name="AddStatus" xml:space="preserve"><value>Добавить</value></data>
+  <data name="RemoveStatus" xml:space="preserve"><value>Удалить</value></data>
+  <data name="NewStatusName" xml:space="preserve"><value>Новый статус</value></data>
+  <data name="NewTypeName" xml:space="preserve"><value>Новый тип</value></data>
+  <data name="NewPriorityName" xml:space="preserve"><value>Новый приоритет</value></data>
+  <data name="NewLabelName" xml:space="preserve"><value>Новая метка</value></data>
+  <data name="TopicTypes" xml:space="preserve"><value>Типы замечаний:</value></data>
+  <data name="PrioritiesList" xml:space="preserve"><value>Приоритеты:</value></data>
+  <data name="LabelsList" xml:space="preserve"><value>Метки:</value></data>
+  <data name="AssigneesList" xml:space="preserve"><value>Ответственные:</value></data>
+  <data name="SearchIssues" xml:space="preserve"><value>Поиск замечаний...</value></data>
+  <data name="SearchIssuesTip" xml:space="preserve"><value>Поиск по заголовку, описанию и комментариям...</value></data>
+  <data name="ActiveDocumentIssuesOnly" xml:space="preserve"><value>Только к активному документу</value></data>
+  <data name="ActiveDocumentIssuesOnlyTip" xml:space="preserve"><value>Показывать только замечания, у которых есть хотя бы один элемент в активном документе Revit.</value></data>
+  <data name="NewIssue" xml:space="preserve"><value>Новое замечание</value></data>
+  <data name="IssueTitle" xml:space="preserve"><value>Заголовок</value></data>
+  <data name="IssueTitleRequired" xml:space="preserve"><value>Заголовок (обязательно)</value></data>
+  <data name="Description" xml:space="preserve"><value>Описание</value></data>
+  <data name="AddComment" xml:space="preserve"><value>Добавить комментарий</value></data>
+  <data name="AddCommentPlaceholder" xml:space="preserve"><value>Сообщение...</value></data>
+  <data name="AddView" xml:space="preserve"><value>Добавить вид</value></data>
+  <data name="AttachImage" xml:space="preserve"><value>Прикрепить картинку</value></data>
+  <data name="AttachImageTip" xml:space="preserve"><value>Прикрепить внешнее изображение как снимок (без 3D-камеры)</value></data>
+  <data name="Attachments" xml:space="preserve"><value>Вложения</value></data>
+  <data name="IssueDetails" xml:space="preserve"><value>Детали</value></data>
+  <data name="IssueMore" xml:space="preserve"><value>Дополнительно</value></data>
+  <data name="AttachDocument" xml:space="preserve"><value>Прикрепить файл</value></data>
+  <data name="AttachDocumentUrl" xml:space="preserve"><value>Добавить ссылку</value></data>
+  <data name="AttachDocumentUrlTitle" xml:space="preserve"><value>Ссылка на внешний документ</value></data>
+  <data name="DocumentUrlPrompt" xml:space="preserve"><value>URL</value></data>
+  <data name="DocumentDescriptionPrompt" xml:space="preserve"><value>Описание (необязательно)</value></data>
+  <data name="OpenDocument" xml:space="preserve"><value>Открыть</value></data>
+  <data name="DeleteDocument" xml:space="preserve"><value>Удалить</value></data>
+  <data name="DocumentKindFile" xml:space="preserve"><value>Файл</value></data>
+  <data name="DocumentKindUrl" xml:space="preserve"><value>Ссылка</value></data>
+  <data name="OpenDocumentFilter" xml:space="preserve"><value>Все файлы (*.*)|*.*</value></data>
+  <data name="InvalidDocumentUrl" xml:space="preserve"><value>Укажите корректный URL (http:// или https://).</value></data>
+  <data name="EditView" xml:space="preserve"><value>Редактировать вид</value></data>
+  <data name="EditViewTip" xml:space="preserve"><value>Изменить снимок и связанные элементы</value></data>
+  <data name="ViewEditSnapshotComment" xml:space="preserve"><value>{0} изменил(а) снимок вида</value></data>
+  <data name="ViewEditElementsComment" xml:space="preserve"><value>{0} изменил(а) связанные элементы вида</value></data>
+  <data name="ViewEditSnapshotAndElementsComment" xml:space="preserve"><value>{0} изменил(а) снимок и связанные элементы вида</value></data>
+  <data name="DeleteSelected" xml:space="preserve"><value>Удалить выбранные</value></data>
+  <data name="Browse" xml:space="preserve"><value>Обзор...</value></data>
+  <data name="Annotate" xml:space="preserve"><value>Аннотировать</value></data>
+  <data name="AnnotateSnapshot" xml:space="preserve"><value>Аннотировать снимок</value></data>
+  <data name="Remove" xml:space="preserve"><value>Удалить</value></data>
+  <data name="CommaSeparated" xml:space="preserve"><value>Через запятую</value></data>
+  <data name="Russian" xml:space="preserve"><value>Русский</value></data>
+  <data name="EmptyBcf" xml:space="preserve"><value>Текущий BCF-отчёт пуст.</value></data>
+  <data name="NoIssue" xml:space="preserve"><value>Нет замечаний</value></data>
+  <data name="BcfWriteVersion" xml:space="preserve"><value>Версия BCF (сохранение):</value></data>
+  <data name="English" xml:space="preserve"><value>English</value></data>
+  <data name="AuthorName" xml:space="preserve"><value>Имя автора:</value></data>
+  <data name="Yes" xml:space="preserve"><value>Да</value></data>
+  <data name="MaybeLater" xml:space="preserve"><value>Позже</value></data>
+  <data name="OnlyVisible" xml:space="preserve"><value>Только видимые</value></data>
+  <data name="OnlySelected" xml:space="preserve"><value>Только выделенные (по умолчанию)</value></data>
+  <data name="None" xml:space="preserve"><value>Нет</value></data>
+  <data name="TabGeneral" xml:space="preserve"><value>Общие</value></data>
+  <data name="TabCatalog" xml:space="preserve"><value>Справочники</value></data>
+  <data name="GroupApp" xml:space="preserve"><value>Приложение</value></data>
+  <data name="GroupBcf" xml:space="preserve"><value>BCF</value></data>
+  <data name="GroupTopicLists" xml:space="preserve"><value>Списки замечаний</value></data>
+  <data name="GroupSnapshot" xml:space="preserve"><value>Снимок</value></data>
+  <data name="TabRevit" xml:space="preserve"><value>Autodesk Revit</value></data>
+  <data name="GroupView" xml:space="preserve"><value>Вид</value></data>
+  <data name="FirstAndLast" xml:space="preserve"><value>Имя и фамилия</value></data>
+  <data name="SnapshotsEditor" xml:space="preserve"><value>Редактор снимков:</value></data>
+  <data name="BrowseDoubleClick" xml:space="preserve"><value>Двойной щелчок для выбора...</value></data>
+  <data name="SnapshotEditorTip" xml:space="preserve"><value>Выберите приложение для правки снимков&#x0a;или будет использован Paint по умолчанию.</value></data>
+  <data name="UseDefaultViewer" xml:space="preserve"><value>Открывать снимки (.png) программой по умолчанию</value></data>
+  <data name="UseDefaultViewerTip" xml:space="preserve"><value>Снимки откроются приложением,&#x0a;связанным с PNG в Windows.</value></data>
+  <data name="AlwaysNewRevitView" xml:space="preserve"><value>Всегда создавать новый вид Revit при открытии видов</value></data>
+  <data name="BcfCoordinateMode" xml:space="preserve"><value>Система координат BCF</value></data>
+  <data name="BcfCoordinateModeRevitZUp" xml:space="preserve"><value>Revit / Z вверх</value></data>
+  <data name="BcfCoordinateModeSourceYUp" xml:space="preserve"><value>Внешний BCF / Y вверх</value></data>
+  <data name="BcfCoordinateModeSourceXUp" xml:space="preserve"><value>Внешний BCF / X вверх</value></data>
+  <data name="AttachElements" xml:space="preserve"><value>Прикрепить элементы к виду</value></data>
+  <data name="LoadLocalImage" xml:space="preserve"><value>Загрузить локальное изображение как снимок</value></data>
+  <data name="SelectLocalImage" xml:space="preserve"><value>Выберите локальное изображение:</value></data>
+  <data name="Path" xml:space="preserve"><value>Путь</value></data>
+  <data name="CommentOptional" xml:space="preserve"><value>Комментарий (необязательно)</value></data>
+  <data name="VerbalStatusOptional" xml:space="preserve"><value>Примечание</value></data>
+  <data name="IncludeComment" xml:space="preserve"><value>Добавить комментарий</value></data>
+  <data name="BrowseOrDropImage" xml:space="preserve"><value>Выберите или перетащите локальное изображение — 3D-информация в вид не включается</value></data>
+  <data name="ViewElements" xml:space="preserve"><value>Элементы вида</value></data>
+  <data name="ViewElementsSelection" xml:space="preserve"><value>Выбор</value></data>
+  <data name="ViewElementsExceptions" xml:space="preserve"><value>Исключения</value></data>
+  <data name="OriginatingSystemLabel" xml:space="preserve"><value>Система-источник</value></data>
+  <data name="SelectModelElements" xml:space="preserve"><value>Выбрать элементы</value></data>
+  <data name="SelectModelElementsPrompt" xml:space="preserve"><value>Выберите элементы модели или связанного файла для связи с замечанием</value></data>
+  <data name="ViewHas3dInfo" xml:space="preserve"><value>В вид будет включена 3D/2D-информация текущего вида</value></data>
+  <data name="OpenViewTip" xml:space="preserve"><value>Открыть вид »</value></data>
+  <data name="OpenViewIsolatedTip" xml:space="preserve"><value>Открыть 3D вид с изоляцией »</value></data>
+  <data name="OpenViewButton" xml:space="preserve"><value>3D</value></data>
+  <data name="OpenViewIsolatedButton" xml:space="preserve"><value>3D с изоляцией</value></data>
+  <data name="EnlargeView" xml:space="preserve"><value>Увеличить вид</value></data>
+  <data name="DeleteView" xml:space="preserve"><value>Удалить вид</value></data>
+  <data name="DeleteComment" xml:space="preserve"><value>Удалить</value></data>
+  <data name="EditComment" xml:space="preserve"><value>Изменить</value></data>
+  <data name="CommentEdited" xml:space="preserve"><value>(изм.)</value></data>
+  <data name="CommentDeletedFormat" xml:space="preserve"><value>Комментарий был удалён {0}</value></data>
+  <data name="CopyComment" xml:space="preserve"><value>Копировать комментарий</value></data>
+  <data name="CopyCommentTip" xml:space="preserve"><value>Выделите текст или щёлкните правой кнопкой, чтобы скопировать</value></data>
+  <data name="GeneralComments" xml:space="preserve"><value>Общие комментарии</value></data>
+  <data name="Status" xml:space="preserve"><value>Статус</value></data>
+  <data name="TopicType" xml:space="preserve"><value>Тип</value></data>
+  <data name="Error" xml:space="preserve"><value>Ошибка</value></data>
+  <data name="ErrorCopiedToClipboard" xml:space="preserve"><value>Подробности скопированы в буфер обмена.</value></data>
+  <data name="ErrorCopyFailed" xml:space="preserve"><value>Не удалось скопировать подробности в буфер обмена.</value></data>
+  <data name="Warning" xml:space="preserve"><value>Внимание!</value></data>
+  <data name="DragDropHint" xml:space="preserve"><value>Перетащите один&#x0a;или несколько BCF-файлов,&#x0a;чтобы открыть</value></data>
+  <data name="OpenBcfFilter" xml:space="preserve"><value>BIM Collaboration Format (*.bcf;*.bcfzip)|*.bcf;*.bcfzip</value></data>
+  <data name="OpenImageFilter" xml:space="preserve"><value>Файлы изображений(*.jpg; *.jpeg; *.gif; *.bmp; *.png)|*.jpg; *.jpeg; *.gif; *.bmp; *.png</value></data>
+  <data name="OpenExeFilter" xml:space="preserve"><value>Исполняемый файл (*.exe)|*.exe</value></data>
+  <data name="NewBcfReport" xml:space="preserve"><value>Новый BCF-отчёт</value></data>
+  <data name="SaveReportTitle" xml:space="preserve"><value>Сохранить отчёт?</value></data>
+  <data name="SaveReportMessage" xml:space="preserve"><value>{0} был изменён.&#x0a;Сохранить изменения?</value></data>
+  <data name="SendReportToDbTitle" xml:space="preserve"><value>Отправить в БД?</value></data>
+  <data name="SendReportToDbMessage" xml:space="preserve"><value>{0} был изменён.&#x0a;Отправить изменения в базу данных?</value></data>
+  <data name="NoIssueSelected" xml:space="preserve"><value>Не выбрано замечание</value></data>
+  <data name="NoCommentSelected" xml:space="preserve"><value>Не выбран комментарий</value></data>
+  <data name="NoViewSelected" xml:space="preserve"><value>Не выбран вид</value></data>
+  <data name="DeleteIssuesTitle" xml:space="preserve"><value>Удалить замечание?</value></data>
+  <data name="TableRowDeleteIssue" xml:space="preserve"><value>Удалить замечание</value></data>
+  <data name="TableRowNumberHeader" xml:space="preserve"><value>№ п/п</value></data>
+  <data name="TableAddSnapshotLink" xml:space="preserve"><value>+ изображение</value></data>
+  <data name="TableAddIssueLink" xml:space="preserve"><value>+ замечание</value></data>
+  <data name="TableAddCustomFieldsLink" xml:space="preserve"><value>+ дополнительные поля</value></data>
+  <data name="TableAddFileLink" xml:space="preserve"><value>+ файл</value></data>
+  <data name="TableAddUrlLink" xml:space="preserve"><value>+ URL</value></data>
+  <data name="TableOpenSnapshot" xml:space="preserve"><value>Открыть изображение</value></data>
+  <data name="TableDocument" xml:space="preserve"><value>Оформление</value></data>
+  <data name="TableDocumentTip" xml:space="preserve"><value>Оформление протокола для экспорта в Excel, HTML и PDF</value></data>
+  <data name="DocumentWindowTitle" xml:space="preserve"><value>Оформление протокола</value></data>
+  <data name="DocumentHint" xml:space="preserve"><value>Настройки задают вид экспорта в Excel, HTML и PDF: строки заголовка, затем блоки пользовательских полей, затем таблица замечаний.</value></data>
+  <data name="DocumentTitleLabel" xml:space="preserve"><value>Заголовок документа:</value></data>
+  <data name="DocumentTitleHint" xml:space="preserve"><value>Пусто — подставится имя отчёта</value></data>
+  <data name="DocumentSubtitleLabel" xml:space="preserve"><value>Вторая строка заголовка:</value></data>
+  <data name="DocumentSubtitleHint" xml:space="preserve"><value>Необязательно, например: совещания по отделке объекта</value></data>
+  <data name="DocumentShowFieldBlocks" xml:space="preserve"><value>Выводить пользовательские поля над таблицей</value></data>
+  <data name="DocumentShowRowNumbers" xml:space="preserve"><value>Колонка «№ п/п»</value></data>
+  <data name="DocumentIncludeTimeInDates" xml:space="preserve"><value>В датах показывать время</value></data>
+  <data name="DocumentRowColorByLabel" xml:space="preserve"><value>Цвет строк таблицы:</value></data>
+  <data name="DocumentRowColorByHint" xml:space="preserve"><value>Цвета берутся из Настроек (статусы, типы, приоритеты, метки). Действует в таблице на экране и при экспорте в Excel, HTML и PDF.</value></data>
+  <data name="DocumentRowColorByNone" xml:space="preserve"><value>Нет</value></data>
+  <data name="DocumentRowColorByStatus" xml:space="preserve"><value>По статусу</value></data>
+  <data name="DocumentRowColorByType" xml:space="preserve"><value>По типу</value></data>
+  <data name="DocumentRowColorByPriority" xml:space="preserve"><value>По приоритету</value></data>
+  <data name="DocumentRowColorByLabels" xml:space="preserve"><value>По меткам</value></data>
+  <data name="DocumentFieldsTitle" xml:space="preserve"><value>Поля шапки</value></data>
+  <data name="DocumentFieldsHint" xml:space="preserve"><value>Поля выводятся над таблицей в этом порядке. Название блока объединяет идущие подряд поля под жирным заголовком — например «Участники:». Пусто — первый блок без заголовка.</value></data>
+  <data name="DocumentFieldName" xml:space="preserve"><value>Поле</value></data>
+  <data name="DocumentFieldValue" xml:space="preserve"><value>Значение</value></data>
+  <data name="DocumentFieldSection" xml:space="preserve"><value>Блок</value></data>
+  <data name="DocumentNoFields" xml:space="preserve"><value>Пользовательские поля не добавлены. Добавьте их кнопкой «Пользовательские поля».</value></data>
+  <data name="DeleteIssuesTitlePlural" xml:space="preserve"><value>Удалить замечания?</value></data>
+  <data name="DeleteIssuesMessage" xml:space="preserve"><value>Удалить {0} замечание?&#x0a;{1}</value></data>
+  <data name="DeleteIssuesMessagePlural" xml:space="preserve"><value>Удалить {0} замечаний?&#x0a;{1}</value></data>
+  <data name="DeleteCommentTitle" xml:space="preserve"><value>Удалить комментарий?</value></data>
+  <data name="DeleteCommentMessage" xml:space="preserve"><value>Удалить этот комментарий?</value></data>
+  <data name="DeleteViewpointCommentsTitle" xml:space="preserve"><value>Удалить комментарии вида?</value></data>
+  <data name="DeleteViewpointCommentsMessage" xml:space="preserve"><value>Также удалить комментарии, связанные с выбранным видом?</value></data>
+  <data name="SnapshotMissing" xml:space="preserve"><value>Выбранный снимок не существует</value></data>
+  <data name="ViewpointNull" xml:space="preserve"><value>У выбранного вида нет данных камеры (файл viewpoint отсутствует или повреждён)</value></data>
+  <data name="ViewpointCameraMissing" xml:space="preserve"><value>Не удалось снять камеру для вида. Элементы (хост и связи) сохранены; откройте 3D вручную или пересоздайте вид с активного модельного вида с зумом.</value></data>
+  <data name="ViewpointNoCamera" xml:space="preserve"><value>У этого вида нет данных камеры. Элементы viewpoint всё ещё можно выделить в модели.</value></data>
+  <data name="SheetViewNotInModelTitle" xml:space="preserve"><value>Вид не в этой модели</value></data>
+  <data name="SheetViewNotInModelMessage" xml:space="preserve"><value>Вид «{0}» не найден в текущей модели.&#x0a;Откройте этот лист или 2D-вид в модели, где он был создан.</value></data>
+  <data name="PlanAtElevationNotFoundTitle" xml:space="preserve"><value>Нет плана на отметке</value></data>
+  <data name="PlanAtElevationNotFoundMessage" xml:space="preserve"><value>В текущей модели нет планов на отметке {0} м.</value></data>
+  <data name="PlanAtElevationPickTitle" xml:space="preserve"><value>Планы на отметке</value></data>
+  <data name="PlanAtElevationPickInstruction" xml:space="preserve"><value>Выберите план на отметке {0} м</value></data>
+  <data name="PlanAtElevationPickContent" xml:space="preserve"><value>Откройте выбранный план, чтобы показать ту же точку обзора.</value></data>
+  <data name="PlanAtElevationPickTruncated" xml:space="preserve"><value>Показаны первые {0} из {1} планов.</value></data>
+  <data name="PlanElevationPickerTitle" xml:space="preserve"><value>Планы по отметке</value></data>
+  <data name="PlanElevationPickerTarget" xml:space="preserve"><value>Целевая отметка: {0} м</value></data>
+  <data name="PlanElevationPickerRangeLabel" xml:space="preserve"><value>Диапазон поиска</value></data>
+  <data name="PlanElevationPickerRangeValue" xml:space="preserve"><value>±{0} м</value></data>
+  <data name="PlanElevationPickerListHint" xml:space="preserve"><value>Планы по возрастанию разницы отметок</value></data>
+  <data name="PlanElevationPickerOpenPlan" xml:space="preserve"><value>Открыть план</value></data>
+  <data name="PlanElevationPickerError" xml:space="preserve"><value>Не удалось показать выбор плана:&#x0a;{0}</value></data>
+  <data name="BcfTemporarySectionDialogTitle" xml:space="preserve"><value>Временный разрез</value></data>
+  <data name="BcfTemporarySectionDialogInstruction" xml:space="preserve"><value>Временный разрез уже существует. Подтвердите удаление?</value></data>
+  <data name="BcfTemporarySectionDialogContent" xml:space="preserve"><value>В проекте уже есть временный разрез из BCF.&#x0a;При создании нового временного разреза старый будет удалён.</value></data>
+  <data name="BcfTemporarySectionDialogDoNotShow" xml:space="preserve"><value>Больше не показывать это уведомление.</value></data>
+  <data name="BcfTemporarySectionErrorTitle" xml:space="preserve"><value>Временный разрез</value></data>
+  <data name="BcfTemporarySectionNoClippingMessage" xml:space="preserve"><value>Не удалось создать разрез: в viewpoint нет плоскостей обрезки.</value></data>
+  <data name="BcfTemporarySectionGeometryMessage" xml:space="preserve"><value>Не удалось создать разрез: не восстановлена геометрия из viewpoint.</value></data>
+  <data name="BcfTemporarySectionNoTypeMessage" xml:space="preserve"><value>Не удалось создать разрез: в проекте нет типа вида «Сечение».</value></data>
+  <data name="InvalidSnapshot" xml:space="preserve"><value>Снимок не является корректным изображением, попробуйте снова.</value></data>
+  <data name="TitleRequired" xml:space="preserve"><value>Нужен заголовок</value></data>
+  <data name="TitleRequiredMessage" xml:space="preserve"><value>Укажите заголовок замечания.</value></data>
+  <data name="ProductName" xml:space="preserve"><value>Замечания BCF</value></data>
+  <data name="PanelLongDescription" xml:space="preserve"><value>Открывает панель «Замечания BCF» для создания, просмотра и обмена BCF-замечаниями (BCF 3.0).</value></data>
+  <data name="ScheduleSnapshotWarning" xml:space="preserve"><value>Замечания BCF не могут делать снимки спецификаций (schedules).</value></data>
+  <data name="TemporaryHideIsolateAddViewWarning" xml:space="preserve"><value>Перед добавлением вида выключите режим временного скрытия или изоляции на активном виде.</value></data>
+  <data name="PerspectiveViewWarning" xml:space="preserve"><value>Операция недоступна в перспективном виде.&#x0a;Закройте текущее окно (окна) и повторите.</value></data>
+  <data name="UnknownFilename" xml:space="preserve"><value>Неизвестно</value></data>
+  <data name="NoneLower" xml:space="preserve"><value>нет</value></data>
+  <data name="NewVersionTitle" xml:space="preserve"><value>Доступна новая версия «Замечания BCF»!</value></data>
+  <data name="RibbonPanel" xml:space="preserve"><value>Замечания BCF</value></data>
+  <data name="RibbonButton" xml:space="preserve"><value>Замечания&#x0a;BCF</value></data>
+  <data name="RibbonTooltip" xml:space="preserve"><value>Замечания BCF — создание, просмотр и координация BCF-замечаний</value></data>
+  <data name="ColumnId" xml:space="preserve"><value>ID</value></data>
+  <data name="ColumnIfcGuid" xml:space="preserve"><value>IfcGuid</value></data>
+  <data name="ComponentsNotFoundTitle" xml:space="preserve"><value>Элементы не найдены</value></data>
+  <data name="ComponentsNotFoundMessage" xml:space="preserve"><value>Не удалось сопоставить {0} элемент(ов) ни по IfcGuid, ни по Id в имени (после двоеточия):&#x0a;{1}</value></data>
+  <data name="ColumnFamily" xml:space="preserve"><value>Семейство</value></data>
+  <data name="ColumnType" xml:space="preserve"><value>Тип</value></data>
+  <data name="SelectedElements" xml:space="preserve"><value>Выбранные элементы</value></data>
+  <data name="OtherElements" xml:space="preserve"><value>Остальные элементы</value></data>
+  <data name="AvailableOnView" xml:space="preserve"><value>Доступные на виде</value></data>
+  <data name="MoveToSelected" xml:space="preserve"><value>Добавить в выбранные</value></data>
+  <data name="MoveToAvailable" xml:space="preserve"><value>Убрать из выбранных</value></data>
+  <data name="MoveAllToSelected" xml:space="preserve"><value>Добавить все в выбранные</value></data>
+  <data name="MoveAllToAvailable" xml:space="preserve"><value>Убрать все из выбранных</value></data>
+  <data name="PlaceholderStatuses" xml:space="preserve"><value>Открыт, В работе, Решён, Закрыт</value></data>
+  <data name="PlaceholderTypes" xml:space="preserve"><value>Архитектура, Конструкции, Инженерия, Координация</value></data>
+  <data name="PlaceholderPriorities" xml:space="preserve"><value>Низкий, Обычный, Высокий, Критический</value></data>
+  <data name="PlaceholderLabels" xml:space="preserve"><value>Коллизия, Запрос, Информация</value></data>
+  <data name="PlaceholderAssignees" xml:space="preserve"><value>user@company.com</value></data>
+  <data name="CountViewpoints_one" xml:space="preserve"><value>{0} вид</value></data>
+  <data name="CountViewpoints_few" xml:space="preserve"><value>{0} вида</value></data>
+  <data name="CountViewpoints_many" xml:space="preserve"><value>{0} видов</value></data>
+  <data name="CountComments_one" xml:space="preserve"><value>{0} комментарий</value></data>
+  <data name="CountComments_few" xml:space="preserve"><value>{0} комментария</value></data>
+  <data name="CountComments_many" xml:space="preserve"><value>{0} комментариев</value></data>
+  <data name="CountIssues_one" xml:space="preserve"><value>{0} замечание</value></data>
+  <data name="CountIssues_few" xml:space="preserve"><value>{0} замечания</value></data>
+  <data name="CountIssues_many" xml:space="preserve"><value>{0} замечаний</value></data>
+  <data name="CountSelected_one" xml:space="preserve"><value>{0} выбран</value></data>
+  <data name="CountSelected_few" xml:space="preserve"><value>{0} выбрано</value></data>
+  <data name="CountSelected_many" xml:space="preserve"><value>{0} выбрано</value></data>
+  <data name="RelativeJustNow" xml:space="preserve"><value>только что</value></data>
+  <data name="RelativeMinuteAgo" xml:space="preserve"><value>минуту назад</value></data>
+  <data name="RelativeHourAgo" xml:space="preserve"><value>час назад</value></data>
+  <data name="RelativeYesterday" xml:space="preserve"><value>вчера</value></data>
+  <data name="RelativeSeconds_one" xml:space="preserve"><value>{0} секунду назад</value></data>
+  <data name="RelativeSeconds_few" xml:space="preserve"><value>{0} секунды назад</value></data>
+  <data name="RelativeSeconds_many" xml:space="preserve"><value>{0} секунд назад</value></data>
+  <data name="RelativeMinutes_one" xml:space="preserve"><value>{0} минуту назад</value></data>
+  <data name="RelativeMinutes_few" xml:space="preserve"><value>{0} минуты назад</value></data>
+  <data name="RelativeMinutes_many" xml:space="preserve"><value>{0} минут назад</value></data>
+  <data name="RelativeHours_one" xml:space="preserve"><value>{0} час назад</value></data>
+  <data name="RelativeHours_few" xml:space="preserve"><value>{0} часа назад</value></data>
+  <data name="RelativeHours_many" xml:space="preserve"><value>{0} часов назад</value></data>
+  <data name="RelativeDays_one" xml:space="preserve"><value>{0} день назад</value></data>
+  <data name="RelativeDays_few" xml:space="preserve"><value>{0} дня назад</value></data>
+  <data name="RelativeDays_many" xml:space="preserve"><value>{0} дней назад</value></data>
+  <data name="RelativeYears_one" xml:space="preserve"><value>{0} год назад</value></data>
+  <data name="RelativeYears_few" xml:space="preserve"><value>{0} года назад</value></data>
+  <data name="RelativeYears_many" xml:space="preserve"><value>{0} лет назад</value></data>
+  <data name="TabServer" xml:space="preserve"><value>Сервер</value></data>
+  <data name="TabCustomFields" xml:space="preserve"><value>Польз. поля</value></data>
+  <data name="CustomFieldsCatalogHint" xml:space="preserve"><value>Задайте имена полей, которые можно добавить к отчёту (проекту). Значения пишутся в Documents/custom-fields.xml внутри BCF.</value></data>
+  <data name="CustomFieldName" xml:space="preserve"><value>Имя</value></data>
+  <data name="CustomFieldType" xml:space="preserve"><value>Тип</value></data>
+  <data name="CustomFieldTypeText" xml:space="preserve"><value>Текст</value></data>
+  <data name="CustomFieldTypeDate" xml:space="preserve"><value>Дата</value></data>
+  <data name="CustomFieldDuplicateName" xml:space="preserve"><value>Поле с именем "{0}" уже есть в каталоге. Переименуйте одно из них — имена должны быть уникальны.</value></data>
+  <data name="CustomFieldsAddDefinition" xml:space="preserve"><value>Добавить поле</value></data>
+  <data name="CustomFieldsRemoveDefinition" xml:space="preserve"><value>Удалить</value></data>
+  <data name="CustomFieldsAddToTopic" xml:space="preserve"><value>Пользовательские поля</value></data>
+  <data name="CustomFieldsAddTitle" xml:space="preserve"><value>Добавить пользовательские поля</value></data>
+  <data name="CustomFieldsManageTitle" xml:space="preserve"><value>Пользовательские поля</value></data>
+  <data name="CustomFieldsAddHint" xml:space="preserve"><value>Выберите поля из каталога, которые нужно добавить к отчёту. Значения можно будет заполнить в основной панели.</value></data>
+  <data name="CustomFieldsAddHintReport" xml:space="preserve"><value>Выберите поля из каталога, которые нужно добавить к отчёту. Значения можно будет заполнить в основной панели.</value></data>
+  <data name="CustomFieldsManageHint" xml:space="preserve"><value>Отмеченные поля есть в отчёте. Снимите галочку, чтобы удалить поле. Значения редактируются в основной панели.</value></data>
+  <data name="CustomFieldsGroupTitle" xml:space="preserve"><value>Пользовательские поля</value></data>
+  <data name="CustomFieldsPrompt" xml:space="preserve"><value>В отчёте есть пользовательские поля в Documents. Показать?</value></data>
+  <data name="CustomFieldsPreviewTitle" xml:space="preserve"><value>Предпросмотр пользовательских полей</value></data>
+  <data name="CustomFieldsPreviewHint" xml:space="preserve"><value>Просмотрите поля отчёта из Documents и решите, показывать ли их в интерфейсе.</value></data>
+  <data name="CustomFieldsPreviewScope" xml:space="preserve"><value>Область</value></data>
+  <data name="CustomFieldsPreviewShow" xml:space="preserve"><value>Показать в UI</value></data>
+  <data name="CustomFieldsPreviewHide" xml:space="preserve"><value>Не показывать</value></data>
+  <data name="CustomFieldsNoneSelected" xml:space="preserve"><value>Пользовательские поля относятся ко всему отчёту.</value></data>
+  <data name="CustomFieldsNoDefinitions" xml:space="preserve"><value>В настройках нет определений полей. Добавьте их: Настройки → Польз. поля.</value></data>
+  <data name="CustomFieldsValue" xml:space="preserve"><value>Значение</value></data>
+  <data name="CustomFieldsReportLevel" xml:space="preserve"><value>Отчёт</value></data>
+  <data name="GroupBcfServer" xml:space="preserve"><value>Подключение к серверу BCF</value></data>
+  <data name="BcfServerBaseUrl" xml:space="preserve"><value>Адрес сервера:</value></data>
+  <data name="BcfServerLogin" xml:space="preserve"><value>Логин:</value></data>
+  <data name="BcfServerPassword" xml:space="preserve"><value>Пароль:</value></data>
+  <data name="BcfServerProject" xml:space="preserve"><value>Проект:</value></data>
+  <data name="BcfServerModel" xml:space="preserve"><value>Модель:</value></data>
+  <data name="BcfServerSyncInterval" xml:space="preserve"><value>Интервал синхронизации (сек):</value></data>
+  <data name="BcfServerTestConnection" xml:space="preserve"><value>Проверить подключение</value></data>
+  <data name="BcfServerTestHint" xml:space="preserve"><value>Проверьте подключение. Проект выбирается при отправке в БД или открытии из БД.</value></data>
+  <data name="TabGoogleSheets" xml:space="preserve"><value>Google Sheets</value></data>
+  <data name="GroupGoogleSheets" xml:space="preserve"><value>API Google Sheets</value></data>
+  <data name="GoogleSheetsHint" xml:space="preserve"><value>Первичная настройка — редактор и выше; дальше только настроивший или модератор/админ. Вставьте JSON сервисного аккаунта. Таблицу расшарьте на email SA с правом «Редактор».</value></data>
+  <data name="GoogleSheetsEnabled" xml:space="preserve"><value>Включить синхронизацию</value></data>
+  <data name="GoogleSheetsDriveFolderId" xml:space="preserve"><value>Папка Drive:</value></data>
+  <data name="GoogleSheetsDriveFolderHint" xml:space="preserve"><value>Необязательно. Ссылка на папку Shared Drive или её ID; SA должен быть Content manager. Нужно для выгрузки снимков (=IMAGE).</value></data>
+  <data name="GoogleSheetsServiceAccountJson" xml:space="preserve"><value>JSON:</value></data>
+  <data name="GoogleSheetsOpenConsole" xml:space="preserve"><value>Google Console</value></data>
+  <data name="GoogleSheetsOpenConsoleTip" xml:space="preserve"><value>Открыть Google Cloud → Service Accounts (создать аккаунт и скачать JSON-ключ)</value></data>
+  <data name="GoogleSheetsLoad" xml:space="preserve"><value>Загрузить</value></data>
+  <data name="GoogleSheetsTest" xml:space="preserve"><value>Проверить Sheets</value></data>
+  <data name="GoogleSheetsTestTip" xml:space="preserve"><value>Проверка JSON сервисного аккаунта и Google Sheets API</value></data>
+  <data name="GoogleSheetsTestDrive" xml:space="preserve"><value>Проверить Drive</value></data>
+  <data name="GoogleSheetsTestDriveTip" xml:space="preserve"><value>Проверка доступа к папке Shared Drive (для выгрузки снимков =IMAGE)</value></data>
+  <data name="GoogleSheetsDriveOk" xml:space="preserve"><value>Drive OK: папка {0} ({1})</value></data>
+  <data name="GoogleSheetsSave" xml:space="preserve"><value>Сохранить</value></data>
+  <data name="GoogleSheetsNeedProject" xml:space="preserve"><value>Сначала выберите проект через «Отправить в БД» или «Открыть из БД».</value></data>
+  <data name="GoogleSheetsConfiguredAs" xml:space="preserve"><value>Настроено как {0}</value></data>
+  <data name="GoogleSheetsNotConfigured" xml:space="preserve"><value>Service Account не настроен.</value></data>
+  <data name="TableExportGoogleSheets" xml:space="preserve"><value>Sheets</value></data>
+  <data name="TableExportGoogleSheetsTip" xml:space="preserve"><value>Выгрузить и связать таблицу с Google Sheets (заголовки колонок должны совпадать)</value></data>
+  <data name="GoogleSheetsExportTitle" xml:space="preserve"><value>Связь с Google Sheets</value></data>
+  <data name="GoogleSheetsSpreadsheetId" xml:space="preserve"><value>Ссылка на таблицу:</value></data>
+  <data name="GoogleSheetsSheetName" xml:space="preserve"><value>Имя листа:</value></data>
+  <data name="GoogleSheetsCreateNew" xml:space="preserve"><value>Создать новую таблицу</value></data>
+  <data name="GoogleSheetsExportOk" xml:space="preserve"><value>Связано с Google Sheets:\n{0}</value></data>
+  <data name="GoogleSheetsExportNeedServer" xml:space="preserve"><value>Откройте BCF-отчёт с сервера, чтобы связать Google Sheets.</value></data>
+  <data name="GoogleSheetsExportNeedModerator" xml:space="preserve"><value>Выгрузка в Google Sheets доступна редактору (первая связь) или автору связи / модератору.</value></data>
+  <data name="GoogleSheetsExportNeedManage" xml:space="preserve"><value>Менять связь с Google Sheets может только создатель связи или модератор/администратор. Для нового отчёта без связи достаточно роли редактора.</value></data>
+  <data name="GoogleSheetsSettingsReadOnly" xml:space="preserve"><value>Настройки уже заданы. Изменять может только тот, кто настроил, или модератор/администратор.</value></data>
+  <data name="GoogleSheetsSpreadsheetIdRequired" xml:space="preserve"><value>Вставьте ссылку на таблицу Google Sheets.</value></data>
+  <data name="GoogleSheetsExportHelpEmailFallback" xml:space="preserve"><value>email сервисного аккаунта из настроек Google Sheets</value></data>
+  <data name="GoogleSheetsExportHelp" xml:space="preserve"><value>1. Создайте таблицу в Google Sheets (или откройте существующую).&#x0a;2. Настройки доступа → добавить «{0}» с правом «Редактор».&#x0a;3. Скопируйте ссылку из адресной строки браузера и вставьте сюда.&#x0a;Пример: https://docs.google.com/spreadsheets/d/…/edit</value></data>
+  <data name="GoogleSheetsExportHelp1" xml:space="preserve"><value>1. Создайте таблицу в Google Sheets (или откройте существующую).</value></data>
+  <data name="GoogleSheetsExportHelp2" xml:space="preserve"><value>2. Настройки доступа → добавьте этот сервисный аккаунт с правом «Редактор»:</value></data>
+  <data name="GoogleSheetsExportHelp3" xml:space="preserve"><value>3. Скопируйте ссылку из адресной строки браузера и вставьте ниже.&#x0a;Пример: https://docs.google.com/spreadsheets/d/…/edit</value></data>
+  <data name="GoogleSheetsCopyEmailTip" xml:space="preserve"><value>Скопировать email сервисного аккаунта</value></data>
+  <data name="GoogleSheetsSpreadsheetIdInvalid" xml:space="preserve"><value>Не удалось распознать ссылку. Нужна обычная ссылка вида&#x0a;https://docs.google.com/spreadsheets/d/…/edit</value></data>
+  <data name="Copy" xml:space="preserve"><value>Копировать</value></data>
+  <data name="BcfServerTesting" xml:space="preserve"><value>Проверка...</value></data>
+  <data name="BcfServerTestOk" xml:space="preserve"><value>Вход выполнен: {0}. Проектов: {1}.</value></data>
+  <data name="BcfServerTestError" xml:space="preserve"><value>Ошибка: {0}</value></data>
+  <data name="BcfServerSavedProject" xml:space="preserve"><value>Сохранённый проект</value></data>
+  <data name="BcfServerSavedModel" xml:space="preserve"><value>Сохранённая модель</value></data>
+  <data name="BcfServerNotConfigured" xml:space="preserve"><value>Настройте подключение к BCF server в настройках.</value></data>
+  <data name="BcfServerNoProjects" xml:space="preserve"><value>Для этой учётной записи нет доступных проектов.</value></data>
+  <data name="BcfServerPickProjectTitle" xml:space="preserve"><value>Выбор проекта</value></data>
+  <data name="BcfServerPickProjectHint" xml:space="preserve"><value>Выберите проект, в который отправить или из которого открыть отчёт.</value></data>
+  <data name="BcfServerSelectProject" xml:space="preserve"><value>Выберите проект.</value></data>
+  <data name="BcfServerPickProjectConfirm" xml:space="preserve"><value>Выбрать</value></data>
+  <data name="BcfServerReportName" xml:space="preserve"><value>Название отчёта:</value></data>
+  <data name="BcfServerReportNameRequired" xml:space="preserve"><value>Укажите название отчёта.</value></data>
+  <data name="BcfServerPublishSaveFailed" xml:space="preserve"><value>Не удалось подготовить BCF для загрузки. Добавьте хотя бы одно замечание или попробуйте снова.</value></data>
+  <data name="BcfServerPickHint" xml:space="preserve"><value>Отчёты текущей модели отмечены ● и идут первыми. Можно открыть и отчёты других моделей этого проекта.</value></data>
+  <data name="BcfServerModelRequired" xml:space="preserve"><value>Выберите модель в настройках перед открытием из БД.</value></data>
+  <data name="OpenFromDb" xml:space="preserve"><value>Открыть из БД</value></data>
+  <data name="SendToDb" xml:space="preserve"><value>Отправить в БД</value></data>
+  <data name="AutoSyncWithDb" xml:space="preserve"><value>Автосинхронизация</value></data>
+  <data name="AutoSyncWithDbTip" xml:space="preserve"><value>Автоматически синхронизироваться с БД: отправка локальных изменений и получение обновлений с сервера с интервалом из настроек.</value></data>
+  <data name="AutoSaveToFile" xml:space="preserve"><value>Автосохранение</value></data>
+  <data name="AutoSaveToFileTip" xml:space="preserve"><value>Автоматически сохранять отчёт в файл</value></data>
+  <data name="AutoSaveByDefault" xml:space="preserve"><value>Включать автосохранение по умолчанию</value></data>
+  <data name="BcfServerPickTitle" xml:space="preserve"><value>BCF-файлы на сервере</value></data>
+  <data name="BcfServerSelectBcfFile" xml:space="preserve"><value>Выберите BCF-файл.</value></data>
+  <data name="BcfServerConflictMessage" xml:space="preserve"><value>Замечание изменено на сервере. Да = оставить локальное, Нет = взять серверное, Отмена = прервать.</value></data>
+  <data name="BcfServerNoBcfFiles" xml:space="preserve"><value>В этом проекте ещё нет BCF-отчётов. Сначала отправьте отчёт в БД.</value></data>
+  <data name="BcfServerOpenError" xml:space="preserve"><value>Не удалось открыть BCF из БД: {0}</value></data>
+  <data name="BcfServerSyncError" xml:space="preserve"><value>Ошибка синхронизации: {0}</value></data>
+  <data name="BcfServerSyncOk" xml:space="preserve"><value>Изменения отправлены в БД.</value></data>
+  <data name="BcfServerTopicTitleRequired" xml:space="preserve"><value>Нельзя отправить в БД: укажите заголовок для всех замечаний. Без заголовка: {0}</value></data>
+  <data name="TableMode" xml:space="preserve"><value>Таблица</value></data>
+  <data name="TableModeTip" xml:space="preserve"><value>Сейчас карточки — нажмите, чтобы перейти к таблице</value></data>
+  <data name="ClassicMode" xml:space="preserve"><value>Карточки</value></data>
+  <data name="ClassicModeTip" xml:space="preserve"><value>Сейчас таблица — нажмите, чтобы перейти к карточкам</value></data>
+  <data name="TableReportLabel" xml:space="preserve"><value>Отчёт</value></data>
+  <data name="TableReportRenameTip" xml:space="preserve"><value>Название отчёта — введите новое, чтобы переименовать (только отображение, файл на диске не переименовывается)</value></data>
+  <data name="TableColumns" xml:space="preserve"><value>Колонки</value></data>
+  <data name="TableColumnFilterTip" xml:space="preserve"><value>Фильтр</value></data>
+  <data name="TableColumnSortTip" xml:space="preserve"><value>Сортировка</value></data>
+  <data name="TableColumnFilterTitle" xml:space="preserve"><value>Фильтр по столбцу</value></data>
+  <data name="TableColumnFilterEmpty" xml:space="preserve"><value>(пусто)</value></data>
+  <data name="TableColumnFilterHasSnapshot" xml:space="preserve"><value>(есть снимок)</value></data>
+  <data name="TableColumnFilterSelectAll" xml:space="preserve"><value>Все</value></data>
+  <data name="TableColumnFilterSelectAllTip" xml:space="preserve"><value>Отметить все значения. При поиске — только найденные</value></data>
+  <data name="TableColumnFilterClearChecks" xml:space="preserve"><value>Сброс</value></data>
+  <data name="TableColumnFilterClearChecksTip" xml:space="preserve"><value>Снять все галочки</value></data>
+  <data name="TableColumnFilterApply" xml:space="preserve"><value>Применить</value></data>
+  <data name="TableColumnFilterApplyTip" xml:space="preserve"><value>Применить фильтр к таблице</value></data>
+  <data name="TableColumnFilterReset" xml:space="preserve"><value>Сбросить фильтр</value></data>
+  <data name="TableColumnsTip" xml:space="preserve"><value>Выбор и переименование колонок</value></data>
+  <data name="TableColumnsTitle" xml:space="preserve"><value>Колонки таблицы</value></data>
+  <data name="TableColumnsHint" xml:space="preserve"><value>Отметьте колонки для отображения. Кастомное имя заменяет заголовок по умолчанию. Выберите выравнивание текста для каждой колонки. Порядок меняйте перетаскиванием или кнопками Вверх / Вниз. Порядковый номер (#) всегда слева и по центру.</value></data>
+  <data name="TableColumnMoveUp" xml:space="preserve"><value>Вверх</value></data>
+  <data name="TableColumnMoveDown" xml:space="preserve"><value>Вниз</value></data>
+  <data name="TableColumnCustomName" xml:space="preserve"><value>Своё имя</value></data>
+  <data name="TableColumnCustomNameTip" xml:space="preserve"><value>Оставьте пустым, чтобы использовать имя по умолчанию</value></data>
+  <data name="TableColumnVisibleHeader" xml:space="preserve"><value>Показ</value></data>
+  <data name="TableColumnDefaultHeader" xml:space="preserve"><value>Колонка</value></data>
+  <data name="TableExportExcel" xml:space="preserve"><value>Excel</value></data>
+  <data name="TableExportExcelTip" xml:space="preserve"><value>Экспорт таблицы в Excel (.xlsx)</value></data>
+  <data name="TableExportHtml" xml:space="preserve"><value>HTML</value></data>
+  <data name="TableExportHtmlTip" xml:space="preserve"><value>Экспорт таблицы в HTML</value></data>
+  <data name="TableExportExcelFilter" xml:space="preserve"><value>Книга Excel (*.xlsx)|*.xlsx</value></data>
+  <data name="TableExportHtmlFilter" xml:space="preserve"><value>HTML (*.html)|*.html</value></data>
+  <data name="TableExportPdf" xml:space="preserve"><value>PDF</value></data>
+  <data name="TableExportPdfTip" xml:space="preserve"><value>Экспортировать таблицу в PDF</value></data>
+  <data name="TableExportPdfFilter" xml:space="preserve"><value>PDF (*.pdf)|*.pdf</value></data>
+  <data name="TableSnapshotSize" xml:space="preserve"><value>Размер снимков</value></data>
+  <data name="TableSnapshotSizeTip" xml:space="preserve"><value>Максимальная высота снимков в таблице. Меньше — компактнее строки.</value></data>
+  <data name="TableExportEmpty" xml:space="preserve"><value>Нечего экспортировать. Сначала откройте BCF-отчёт с замечаниями.</value></data>
+  <data name="TableEmptyHint" xml:space="preserve"><value>Откройте или создайте BCF-отчёт, чтобы увидеть замечания в таблице.</value></data>
+  <data name="TableColStage" xml:space="preserve"><value>Стадия</value></data>
+  <data name="TableColCreationDate" xml:space="preserve"><value>Дата создания</value></data>
+  <data name="TableColModifiedAuthor" xml:space="preserve"><value>Изменил</value></data>
+  <data name="TableColModifiedDate" xml:space="preserve"><value>Дата изменения</value></data>
+  <data name="TableColIndex" xml:space="preserve"><value>Индекс</value></data>
+  <data name="TableColGuid" xml:space="preserve"><value>GUID</value></data>
+  <data name="TableColDescriptionAndSnapshot" xml:space="preserve"><value>Описание + снимок</value></data>
+  <data name="TableColTitleAndSnapshot" xml:space="preserve"><value>Заголовок + снимок</value></data>
+  <data name="TableColLinks" xml:space="preserve"><value>Ссылки</value></data>
+  <data name="TableCommentUserColumn" xml:space="preserve"><value>Комментарии (пользователь)</value></data>
+  <data name="TableCommentGroupColumn" xml:space="preserve"><value>Комментарии (группа)</value></data>
+  <data name="TableCommentScopeAll" xml:space="preserve"><value>Все</value></data>
+  <data name="TableCommentScopeUser" xml:space="preserve"><value>Пользователь</value></data>
+  <data name="TableCommentScopeGroup" xml:space="preserve"><value>Группа</value></data>
+  <data name="TableCommentDuplicateColumn" xml:space="preserve"><value>Дублировать колонку комментариев</value></data>
+  <data name="TableCommentRemoveColumn" xml:space="preserve"><value>Удалить колонку комментариев</value></data>
+  <data name="TableCommentGroupsTitle" xml:space="preserve"><value>Группы пользователей</value></data>
+  <data name="TableCommentGroupsHint" xml:space="preserve"><value>Создайте группы, чтобы показывать одну колонку комментариев для нескольких авторов. Имена сравниваются без учёта регистра.</value></data>
+  <data name="TableCommentAddGroup" xml:space="preserve"><value>Добавить группу</value></data>
+  <data name="TableCommentDeleteGroup" xml:space="preserve"><value>Удалить группу</value></data>
+  <data name="TableCommentGroupName" xml:space="preserve"><value>Имя группы:</value></data>
+  <data name="TableCommentMembers" xml:space="preserve"><value>Участники</value></data>
+  <data name="TableCommentAddPlaceholder" xml:space="preserve"><value>Добавить комментарий…</value></data>
+  <data name="TableAlignLeft" xml:space="preserve"><value>Слева</value></data>
+  <data name="TableAlignCenter" xml:space="preserve"><value>По центру</value></data>
+  <data name="TableAlignRight" xml:space="preserve"><value>Справа</value></data>
+  <data name="TableAlignColumn" xml:space="preserve"><value>Выравнивание</value></data>
+  <data name="ExcelImport" xml:space="preserve"><value>Импорт</value></data>
+  <data name="ExcelImportTip" xml:space="preserve"><value>Импорт замечаний из Excel</value></data>
+  <data name="ExcelImportTitle" xml:space="preserve"><value>Импорт из Excel</value></data>
+  <data name="ExcelImportSheet" xml:space="preserve"><value>Лист</value></data>
+  <data name="ExcelImportHasHeaderRow" xml:space="preserve"><value>Первая строка — заголовки</value></data>
+  <data name="ExcelImportMappingHint" xml:space="preserve"><value>Сопоставьте поля BCF с колонками Excel. Заголовок (Title) обязателен. Строки без заголовка пропускаются.</value></data>
+  <data name="ExcelImportNotMapped" xml:space="preserve"><value>(не задано)</value></data>
+  <data name="ExcelImportResult" xml:space="preserve"><value>Создано: {0}. Пропущено: {1}.</value></data>
+  <data name="ExcelImportFilter" xml:space="preserve"><value>Книга Excel (*.xlsx)|*.xlsx</value></data>
+  <data name="ExcelImportFileMissing" xml:space="preserve"><value>Укажите существующий файл Excel.</value></data>
+  <data name="ExcelImportSheetEmpty" xml:space="preserve"><value>Лист пуст или не найден.</value></data>
+  <data name="ExcelImportReadError" xml:space="preserve"><value>Не удалось прочитать Excel: {0}</value></data>
+  <data name="ExcelImportColumnN" xml:space="preserve"><value>Столбец {0}</value></data>
+  <data name="ExcelImportNoReport" xml:space="preserve"><value>Сначала откройте или создайте BCF-отчёт.</value></data>
+  <data name="ExcelImportNoRows" xml:space="preserve"><value>Нет строк данных для импорта.</value></data>
+  <data name="ExcelImportWorking" xml:space="preserve"><value>Импорт…</value></data>
+  <data name="QuickBcfRibbonButton" xml:space="preserve"><value>Быстрый BCF</value></data>
+  <data name="QuickBcfRibbonTooltip" xml:space="preserve"><value>Обвести область, аннотировать и быстро создать BCF-замечание</value></data>
+  <data name="QuickBcfAnnotateTitle" xml:space="preserve"><value>Аннотация</value></data>
+  <data name="QuickBcfAddToCurrent" xml:space="preserve"><value>Добавить в текущий список замечаний</value></data>
+  <data name="QuickBcfAddToNew" xml:space="preserve"><value>Добавить в новый список замечаний</value></data>
+  <data name="QuickBcfSaveFile" xml:space="preserve"><value>Сохранить BCF…</value></data>
+  <data name="QuickBcfSaveFileWithImage" xml:space="preserve"><value>Сохранить BCF и изображение…</value></data>
+  <data name="QuickBcfCopyImage" xml:space="preserve"><value>Копировать изображение</value></data>
+  <data name="QuickBcfCopyFile" xml:space="preserve"><value>Копировать BCF</value></data>
+  <data name="QuickBcfCopyFileWithImage" xml:space="preserve"><value>Копировать BCF и изображение</value></data>
+  <data name="QuickBcfCopyTooltip" xml:space="preserve"><value>Копировать в буфер (Ctrl+C)</value></data>
+  <data name="QuickBcfCopyMenuTooltip" xml:space="preserve"><value>Другие форматы копирования</value></data>
+  <data name="QuickBcfSaveTooltip" xml:space="preserve"><value>Сохранить (Ctrl+S)</value></data>
+  <data name="QuickBcfSaveMenuTooltip" xml:space="preserve"><value>Другие варианты сохранения</value></data>
+  <data name="QuickBcfTextTool" xml:space="preserve"><value>Текст</value></data>
+</root>

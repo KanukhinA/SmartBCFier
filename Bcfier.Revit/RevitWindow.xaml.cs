@@ -1,0 +1,522 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+using Bcfier.Bcf;
+using Bcfier.Bcf.Bcf2;
+using Bcfier.Data;
+using Bcfier.Revit.Data;
+using Bcfier.Revit.Entry;
+using System.ComponentModel;
+using System.Threading.Tasks;
+using Component = Bcfier.Bcf.Bcf2.Component;
+using Point = Bcfier.Bcf.Bcf2.Point;
+using Bcfier.Data.Utils;
+using Bcfier.Localization;
+using Bcfier.Themes;
+
+namespace Bcfier.Revit
+{
+  /// <summary>
+  /// Interaction logic for MainWindow.xaml
+  /// </summary>
+  public partial class RevitWindow : Window
+  {
+    private ExternalEvent ExtEvent;
+    private ExtEvntOpenView Handler;
+    private UIApplication uiapp;
+
+    /// <summary>
+    /// Constructor
+    /// </summary>
+    /// <param name="_uiapp"></param>
+    /// <param name="exEvent"></param>
+    /// <param name="handler"></param>
+    public RevitWindow(UIApplication _uiapp, ExternalEvent exEvent, ExtEvntOpenView handler)
+    {
+      // Культура до InitializeComponent — иначе {x:Static loc:...} берёт дефолт потока
+      Loc.ApplyCultureFromSettings();
+      InitializeComponent();
+      TryBindOpenViewIsolatedCommand();
+
+      Dispatcher.UnhandledException += OnDispatcherUnhandledException;
+
+      try
+      {
+        ExtEvent = exEvent;
+        Handler = handler;
+        uiapp = _uiapp;
+      }
+      catch (Exception ex1)
+      {
+        RevitExceptionUi.Show(ex1);
+      }
+    }
+
+    /// <summary>
+    /// Загружает BCF-файлы в уже открытую панель.
+    /// </summary>
+    public void OpenDroppedBcfFiles(IEnumerable<string> paths)
+    {
+      if (paths == null)
+        return;
+
+      Bcfier.OpenBcfFiles(paths);
+    }
+
+    /// <summary>
+    /// Перехватывает ошибки WPF в modeless-окне, чтобы они не закрывали Revit.
+    /// </summary>
+    private void OnDispatcherUnhandledException(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
+    {
+      try
+      {
+        e.Handled = true;
+        RevitExceptionUi.Show(e.Exception, Loc.Error);
+      }
+      catch
+      {
+        e.Handled = true;
+      }
+    }
+
+    #region commands
+    /// <summary>
+    /// Подключает OpenViewIsolated без прямой ссылки на поле:
+    /// при уже загруженном старом Bcfier.dll MissingFieldException не роняет окно.
+    /// </summary>
+    private void TryBindOpenViewIsolatedCommand()
+    {
+      try
+      {
+        FieldInfo field = typeof(Commands).GetField(
+            "OpenViewIsolated",
+            BindingFlags.Public | BindingFlags.Static);
+        if (field?.GetValue(null) is ICommand command)
+          CommandBindings.Add(new CommandBinding(command, OnOpenViewIsolated));
+      }
+      catch
+      {
+        // Старый Bcfier.dll — кнопка изоляции просто не будет обработана хостом
+      }
+    }
+
+    /// <summary>
+    /// Raises the External Event to accomplish a transaction in a modeless window
+    /// http://help.autodesk.com/view/RVT/2014/ENU/?guid=GUID-0A0D656E-5C44-49E8-A891-6C29F88E35C0
+    /// http://matteocominetti.com/starting-a-transaction-from-an-external-application-running-outside-of-api-context-is-not-allowed/
+    /// </summary>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    private void OnOpenView(object sender, ExecutedRoutedEventArgs e)
+    {
+      OpenViewInternal(e, ViewpointOpenMode.Orthogonal3D, false);
+    }
+
+    /// <summary>
+    /// Клик по снимку: исходный план/разрез или восстановление в другой модели.
+    /// </summary>
+    private void OnOpenAssociatedView(object sender, ExecutedRoutedEventArgs e)
+    {
+      OpenViewInternal(e, ViewpointOpenMode.Associated, false);
+    }
+
+    /// <summary>
+    /// Открывает viewpoint с временной изоляцией элементов по правилам BCF.
+    /// </summary>
+    private void OnOpenViewIsolated(object sender, ExecutedRoutedEventArgs e)
+    {
+      OpenViewInternal(e, ViewpointOpenMode.Orthogonal3D, true);
+    }
+
+    /// <summary>
+    /// Открывает viewpoint в модели: снимок → ассоциированный вид, «3D» → Ortho + обрезка.
+    /// </summary>
+    private void OpenViewInternal(ExecutedRoutedEventArgs e, ViewpointOpenMode openMode, bool applyIsolation)
+    {
+      try
+      {
+        if (Bcfier.SelectedBcf() == null)
+          return;
+        var view = e.Parameter as ViewPoint;
+        if (view == null)
+          return;
+
+        UIDocument uidoc = uiapp?.ActiveUIDocument;
+        if (uidoc?.ActiveView == null)
+          return;
+
+        if (uidoc.ActiveView.ViewType == ViewType.Schedule)
+        {
+          MessageBox.Show(Loc.Get("ScheduleSnapshotWarning"),
+              Loc.Warning, MessageBoxButton.OK, MessageBoxImage.Warning);
+          return;
+        }
+
+        if (view.VisInfo == null)
+        {
+          RevitExceptionUi.Show(Loc.Get("ViewpointNull"), Loc.Error);
+          return;
+        }
+
+        Handler.v = view.VisInfo;
+        Handler.OpenMode = openMode;
+        Handler.ApplyVisibilityIsolation = applyIsolation;
+        ExtEvent.Raise();
+      }
+      catch (System.Exception ex1)
+      {
+        RevitExceptionUi.Show(ex1, "Error opening a View!");
+      }
+    }
+    /// <summary>
+    /// Same as in the windows app, but here we generate a VisInfo that is attached to the view
+    /// </summary>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    private void OnAddView(object sender, ExecutedRoutedEventArgs e)
+    {
+      try
+      {
+        if (Bcfier.SelectedBcf() == null)
+          return;
+        var issue = e.Parameter as Markup;
+        if (issue == null)
+        {
+          MessageBox.Show(Loc.Get("NoIssueSelected"), Loc.Error, MessageBoxButton.OK, MessageBoxImage.Error);
+          return;
+        }
+
+        if (!EnsureTemporaryHideIsolateOffForAddView())
+          return;
+
+        // Modeless: ShowDialog + PickObjects / GenerateViewpoint даёт вложенную модалку и зависание Revit.
+        var dialog = new AddViewRevit(issue, Bcfier.SelectedBcf().TempPath, uiapp.ActiveUIDocument)
+        {
+          Owner = this,
+          WindowStartupLocation = WindowStartupLocation.CenterScreen
+        };
+        dialog.Closed += (_, __) => CompleteAddOrEditView(dialog, issue, editingView: null);
+        dialog.Show();
+      }
+      catch (System.Exception ex1)
+      {
+        RevitExceptionUi.Show(ex1, "Error adding a View!");
+      }
+    }
+
+    /// <summary>
+    /// Редактирует существующий viewpoint: то же меню, что «Добавить вид».
+    /// </summary>
+    private void OnEditView(object sender, ExecutedRoutedEventArgs e)
+    {
+      try
+      {
+        if (Bcfier.SelectedBcf() == null)
+          return;
+
+        var values = e.Parameter as object[];
+        ViewPoint view = values != null && values.Length > 0 ? values[0] as ViewPoint : e.Parameter as ViewPoint;
+        Markup issue = values != null && values.Length > 1 ? values[1] as Markup : null;
+
+        if (issue == null)
+        {
+          MessageBox.Show(Loc.Get("NoIssueSelected"), Loc.Error, MessageBoxButton.OK, MessageBoxImage.Error);
+          return;
+        }
+        if (view == null)
+        {
+          MessageBox.Show(Loc.Get("NoViewSelected"), Loc.Error, MessageBoxButton.OK, MessageBoxImage.Error);
+          return;
+        }
+
+        if (!EnsureTemporaryHideIsolateOffForAddView())
+          return;
+
+        var dialog = new AddViewRevit(issue, Bcfier.SelectedBcf().TempPath, uiapp.ActiveUIDocument, view)
+        {
+          Owner = this,
+          WindowStartupLocation = WindowStartupLocation.CenterScreen
+        };
+        dialog.Closed += (_, __) => CompleteAddOrEditView(dialog, issue, view);
+        dialog.Show();
+      }
+      catch (System.Exception ex1)
+      {
+        RevitExceptionUi.Show(ex1, Loc.EditView);
+      }
+    }
+    #endregion
+
+    #region private methods
+
+    /// <summary>
+    /// После закрытия modeless «Добавить/править вид»: камера + Selection.
+    /// Вызывается уже вне окна — безопасно для Revit API.
+    /// </summary>
+    private void CompleteAddOrEditView(AddViewRevit dialog, Markup issue, ViewPoint editingView)
+    {
+      try
+      {
+        if (dialog == null || issue == null || !dialog.AddViewConfirmed)
+          return;
+
+        if (dialog.GetSelectedComponents().Length > 1000)
+        {
+          MessageBox.Show(
+            Loc.TooManyComponents,
+            Loc.RibbonPanel,
+            MessageBoxButton.OK,
+            MessageBoxImage.Warning);
+        }
+
+        Component[] selected = dialog.GetSelectedComponents();
+        ViewPoint target = editingView ?? issue.Viewpoints.LastOrDefault();
+        if (target == null)
+          return;
+
+        bool snapshotChanged = editingView != null
+          && dialog.AddViewControl != null
+          && dialog.AddViewControl.SnapshotWasChanged;
+        bool elementsChanged = editingView != null && dialog.ElementsWereChanged;
+
+        // Правка только элементов: не переснимаем камеру с текущего вида Revit
+        // (после «Выбрать элементы» активный вид/зум уже другие).
+        if (editingView != null
+            && !snapshotChanged
+            && HasCameraData(editingView.VisInfo))
+        {
+          target.VisInfo = UpdateSelectionKeepingCamera(
+            editingView.VisInfo, selected, target.Guid);
+        }
+        else
+        {
+          target.VisInfo = AttachGeneratedVisInfo(
+            uiapp.ActiveUIDocument, selected, target.Guid);
+        }
+
+        target.IsServerDirty = true;
+
+        UIDocument uidoc = uiapp.ActiveUIDocument;
+        if (issue.Header != null && issue.Header.Count > 0)
+        {
+          issue.Header[0].Filename = uidoc?.Document?.Title != null
+            ? uidoc.Document.Title
+            : Loc.Get("UnknownFilename");
+        }
+
+        if (editingView != null)
+        {
+          ViewpointEditAudit.AppendChangeComment(issue, editingView, snapshotChanged, elementsChanged);
+          string snapPath = editingView.SnapshotPath;
+          editingView.SnapshotPath = null;
+          editingView.SnapshotPath = snapPath;
+        }
+
+        Bcfier.SelectedBcf().HasBeenSaved = false;
+        Bcfier.ScheduleRefreshComponentLinks();
+      }
+      catch (Exception ex)
+      {
+        RevitExceptionUi.Show(ex, editingView == null ? "Error adding a View!" : Loc.EditView);
+      }
+    }
+
+    /// <summary>
+    /// Камера + Selection из диалога. Selection всегда пишется (в т.ч. элементы связей);
+    /// при сбое камеры остаётся VisInfo только с компонентами — список элементов не пустеет.
+    /// </summary>
+    private static VisualizationInfo AttachGeneratedVisInfo(
+      UIDocument uidoc,
+      Component[] selected,
+      string viewpointGuid)
+    {
+      VisualizationInfo vis = RevitView.GenerateViewpoint(uidoc, selected)
+        ?? RevitView.BuildSelectionOnlyViewpoint(selected);
+
+      if (vis.Components == null)
+        vis.Components = new Components();
+      vis.Components.Selection = selected ?? Array.Empty<Component>();
+
+      if (!string.IsNullOrWhiteSpace(viewpointGuid))
+        vis.Guid = viewpointGuid;
+
+      if (!HasCameraData(vis))
+      {
+        RevitExceptionUi.Show(
+          Loc.Get("ViewpointCameraMissing"),
+          Loc.Warning);
+      }
+
+      return vis;
+    }
+
+    /// <summary>
+    /// Обновляет только Selection, оставляя Orthogonal/Perspective/SheetCamera и ClippingPlanes.
+    /// </summary>
+    private static VisualizationInfo UpdateSelectionKeepingCamera(
+      VisualizationInfo existing,
+      Component[] selected,
+      string viewpointGuid)
+    {
+      VisualizationInfo vis = existing ?? new VisualizationInfo();
+      if (vis.Components == null)
+        vis.Components = new Components();
+
+      vis.Components.Selection = selected ?? Array.Empty<Component>();
+
+      if (!string.IsNullOrWhiteSpace(viewpointGuid))
+        vis.Guid = viewpointGuid;
+
+      return vis;
+    }
+
+    private static bool HasCameraData(VisualizationInfo vis)
+    {
+      return vis != null
+        && (vis.OrthogonalCamera != null
+            || vis.PerspectiveCamera != null
+            || vis.SheetCamera != null);
+    }
+
+    /// <summary>
+    /// Блокирует добавление/правку вида при активном Temporary Hide/Isolate.
+    /// </summary>
+    private bool EnsureTemporaryHideIsolateOffForAddView()
+    {
+      View activeView = uiapp?.ActiveUIDocument?.ActiveView;
+      if (activeView == null)
+        return true;
+
+      try
+      {
+        if (!activeView.IsInTemporaryViewMode(TemporaryViewMode.TemporaryHideIsolate))
+          return true;
+      }
+      catch
+      {
+        return true;
+      }
+
+      TaskDialog.Show(
+        Loc.Warning,
+        Loc.Get("TemporaryHideIsolateAddViewWarning"));
+      return false;
+    }
+
+    /// <summary>
+    /// passing event to the user control
+    /// </summary>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    private void Window_Closing(object sender, CancelEventArgs e)
+    {
+      e.Cancel = Bcfier.onClosing(e);
+    }
+    #endregion
+
+    //stats
+    /// <summary>Подключает frameless chrome SP после загрузки окна.</summary>
+    private void RevitWindow_OnLoaded(object sender, RoutedEventArgs e)
+    {
+      try
+      {
+        AppWindowChrome.Apply(this);
+        AppWindowChrome.EnsureHittableBackground(this);
+        ApplyChromeClip();
+      }
+      catch (Exception ex)
+      {
+        RevitExceptionUi.Show(ex);
+      }
+    }
+
+    /// <summary>В развёрнутом окне радиус 0, иначе 10 как AppRadius.Window.</summary>
+    private void Window_StateChanged(object sender, EventArgs e)
+    {
+      ApplyChromeClip();
+    }
+
+    /// <summary>Подклипляем внутренний chrome как в SP.</summary>
+    private void ApplyChromeClip()
+    {
+      try
+      {
+        double radius = AppWindowChrome.GetWindowClipRadius(this);
+        AppWindowChrome.ClipToRoundedRect(ChromeRoot, radius);
+      }
+      catch
+      {
+        // клип не критичен
+      }
+    }
+
+    /// <summary>Клип при любом изменении размеров.</summary>
+    private void ChromeRoot_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+      ApplyChromeClip();
+    }
+
+    /// <summary>Перетаскивание окна за шапку.</summary>
+    private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+      try
+      {
+        if (IsCaptionButtonSource(e.OriginalSource as DependencyObject))
+          return;
+
+        if (e.ClickCount == 2)
+        {
+          WindowState = WindowState == WindowState.Maximized
+            ? WindowState.Normal
+            : WindowState.Maximized;
+          return;
+        }
+
+        if (e.LeftButton == MouseButtonState.Pressed)
+          AppWindowChrome.DragMove(this);
+      }
+      catch
+      {
+        // DragMove может бросить, если кнопка уже отпущена
+      }
+    }
+
+    /// <summary>Клик по кнопкам шапки не должен начинать drag / maximize.</summary>
+    private static bool IsCaptionButtonSource(DependencyObject source)
+    {
+      while (source != null)
+      {
+        if (source is Button)
+          return true;
+        source = VisualTreeHelper.GetParent(source);
+      }
+      return false;
+    }
+
+    /// <summary>Закрывает окно кнопкой шапки SP.</summary>
+    private void HeaderClose_Click(object sender, RoutedEventArgs e)
+    {
+      try
+      {
+        Close();
+      }
+      catch (Exception ex)
+      {
+        RevitExceptionUi.Show(ex);
+      }
+    }
+
+        private void Bcfier_Loaded(object sender, RoutedEventArgs e)
+        {
+
+        }
+    }
+}
