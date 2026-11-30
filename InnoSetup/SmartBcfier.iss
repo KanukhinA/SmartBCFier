@@ -16,6 +16,7 @@ DisableDirPage=yes
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
+ShowLanguageDialog=yes
 OutputDir=..\dist
 OutputBaseFilename=SmartBCFier-{#MyAppVersion}-Setup
 SetupIconFile=..\Assets\icon.ico
@@ -45,6 +46,7 @@ russian.KsErrInvalid=Некорректная горячая клавиша дл
 russian.KsErrSame=Клавиши для Замечаний BCF и Quick BCF должны различаться.
 russian.KsErrReassignClash=Клавиша переназначения не должна совпадать с VB/SS (или выбранными клавишами BCFier).
 russian.KsApplyFailed=Не удалось обновить файл горячих клавиш Revit. Назначьте их вручную: Options → Keyboard Shortcuts.
+russian.KsApplyFailedPath=Файл:
 
 english.KsPageCaption=Revit keyboard shortcuts
 english.KsPageDescription=Assign keys for the BCF Remarks and Quick BCF ribbon buttons
@@ -60,6 +62,7 @@ english.KsErrInvalid=Invalid shortcut for "%1": %2
 english.KsErrSame=BCF Remarks and Quick BCF shortcuts must be different.
 english.KsErrReassignClash=Reassigned key must not match the BCFier shortcuts.
 english.KsApplyFailed=Could not update Revit keyboard shortcuts. Assign them manually: Options → Keyboard Shortcuts.
+english.KsApplyFailedPath=File:
 
 [Types]
 Name: "full"; Description: "Полная установка / Full install"
@@ -93,6 +96,7 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 
 [Code]
 #include "KeyboardShortcutsWizard.iss"
+#include "AppLanguage.iss"
 
 procedure InitializeWizard;
 begin
@@ -128,5 +132,8 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
+  begin
+    ApplyDefaultAppLanguage;
     KsApplyShortcuts;
+  end;
 end;

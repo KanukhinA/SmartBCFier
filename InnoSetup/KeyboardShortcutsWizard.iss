@@ -265,16 +265,20 @@ begin
   TopY := TopY + ScaleY(22);
   KsBcfReassignLabel := TNewStaticText.Create(KsPage);
   KsBcfReassignLabel.Parent := KsPage.Surface;
-  KsBcfReassignLabel.Left := ScaleX(16);
-  KsBcfReassignLabel.Top := TopY + ScaleY(3);
+  KsBcfReassignLabel.Left := ScaleX(0);
+  KsBcfReassignLabel.Top := TopY;
+  KsBcfReassignLabel.Width := KsPage.SurfaceWidth;
+  KsBcfReassignLabel.AutoSize := False;
+  KsBcfReassignLabel.WordWrap := True;
   KsBcfReassignLabel.Caption := ExpandConstant('{cm:KsReassignLabel}');
   KsBcfReassignLabel.Visible := False;
 
+  TopY := TopY + ScaleY(20);
   KsBcfReassignEdit := TNewEdit.Create(KsPage);
   KsBcfReassignEdit.Parent := KsPage.Surface;
-  KsBcfReassignEdit.Left := ScaleX(200);
+  KsBcfReassignEdit.Left := ScaleX(0);
   KsBcfReassignEdit.Top := TopY;
-  KsBcfReassignEdit.Width := ScaleX(80);
+  KsBcfReassignEdit.Width := ScaleX(120);
   KsBcfReassignEdit.MaxLength := 32;
   KsBcfReassignEdit.Visible := False;
 
@@ -305,16 +309,20 @@ begin
   TopY := TopY + ScaleY(22);
   KsQuickReassignLabel := TNewStaticText.Create(KsPage);
   KsQuickReassignLabel.Parent := KsPage.Surface;
-  KsQuickReassignLabel.Left := ScaleX(16);
-  KsQuickReassignLabel.Top := TopY + ScaleY(3);
+  KsQuickReassignLabel.Left := ScaleX(0);
+  KsQuickReassignLabel.Top := TopY;
+  KsQuickReassignLabel.Width := KsPage.SurfaceWidth;
+  KsQuickReassignLabel.AutoSize := False;
+  KsQuickReassignLabel.WordWrap := True;
   KsQuickReassignLabel.Caption := ExpandConstant('{cm:KsReassignLabel}');
   KsQuickReassignLabel.Visible := False;
 
+  TopY := TopY + ScaleY(20);
   KsQuickReassignEdit := TNewEdit.Create(KsPage);
   KsQuickReassignEdit.Parent := KsPage.Surface;
-  KsQuickReassignEdit.Left := ScaleX(200);
+  KsQuickReassignEdit.Left := ScaleX(0);
   KsQuickReassignEdit.Top := TopY;
-  KsQuickReassignEdit.Width := ScaleX(80);
+  KsQuickReassignEdit.Width := ScaleX(120);
   KsQuickReassignEdit.MaxLength := 32;
   KsQuickReassignEdit.Visible := False;
 
@@ -425,40 +433,84 @@ end;
 
 function KsBuildReassignArgs: string;
 var
-  ReBcf, ReQuick: string;
+  ReBcf, ReQuick, Parts: string;
 begin
-  Result := '';
+  { Один -Reassign с ';' — иначе PowerShell 5.1 ругается на повтор параметра }
+  Parts := '';
   if KsBcfConflictId <> '' then
   begin
     ReBcf := KsNormalizeShortcut(KsBcfReassignEdit.Text);
-    Result := Result + ' -Reassign "' + KsBcfConflictId + '=' + ReBcf + '"';
+    Parts := KsBcfConflictId + '=' + ReBcf;
   end;
   if KsQuickConflictId <> '' then
   begin
     ReQuick := KsNormalizeShortcut(KsQuickReassignEdit.Text);
-    Result := Result + ' -Reassign "' + KsQuickConflictId + '=' + ReQuick + '"';
+    if Parts <> '' then
+      Parts := Parts + ';';
+    Parts := Parts + KsQuickConflictId + '=' + ReQuick;
   end;
+  if Parts = '' then
+    Result := ''
+  else
+    Result := ' -Reassign "' + Parts + '"';
 end;
 
 function KsBuildYearsArgs: string;
 var
-  Years, Year: string;
+  Years, Year, List: string;
   P: Integer;
 begin
-  Result := '';
+  { Один -Years с CSV — повтор -Years 2022 -Years 2023 ломает -File в PS 5.1 }
+  List := '';
   Years := KsGetSelectedYears;
   while Years <> '' do
   begin
     P := Pos(';', Years);
     Year := Copy(Years, 1, P - 1);
     Delete(Years, 1, P);
-    Result := Result + ' -Years ' + Year;
+    if Year <> '' then
+    begin
+      if List <> '' then
+        List := List + ',';
+      List := List + Year;
+    end;
   end;
+  if List = '' then
+    Result := ''
+  else
+    Result := ' -Years "' + List + '"';
+end;
+
+function KsReadApplyLog(const LogPath: string): string;
+var
+  Lines: TArrayOfString;
+  I: Integer;
+begin
+  Result := '';
+  if not FileExists(LogPath) then Exit;
+  if not LoadStringsFromFile(LogPath, Lines) then Exit;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+  begin
+    if Trim(Lines[I]) = '' then Continue;
+    if Result <> '' then
+      Result := Result + #13#10;
+    Result := Result + Lines[I];
+  end;
+end;
+
+procedure KsShowApplyFailed(const Detail: string);
+var
+  Msg: string;
+begin
+  Msg := ExpandConstant('{cm:KsApplyFailed}');
+  if Detail <> '' then
+    Msg := Msg + #13#10#13#10 + ExpandConstant('{cm:KsApplyFailedPath}') + #13#10 + Detail;
+  MsgBox(Msg, mbError, MB_OK);
 end;
 
 procedure KsApplyShortcuts;
 var
-  ScriptPath, Cmd, BcfKey, QuickKey: string;
+  ScriptPath, Cmd, BcfKey, QuickKey, ResultLog, Detail: string;
   ResultCode: Integer;
 begin
   if not KsIsRevitComponentSelected then Exit;
@@ -470,25 +522,43 @@ begin
 
   ExtractTemporaryFile('Update-RevitKeyboardShortcuts.ps1');
   ScriptPath := ExpandConstant('{tmp}\Update-RevitKeyboardShortcuts.ps1');
+  ResultLog := ExpandConstant('{tmp}\SmartBcfier-ks-result.txt');
+  if FileExists(ResultLog) then
+    DeleteFile(ResultLog);
 
   Cmd :=
     '-NoProfile -ExecutionPolicy Bypass -File "' + ScriptPath + '"' +
     KsBuildYearsArgs +
     ' -BcfShortcut "' + BcfKey + '"' +
     ' -QuickShortcut "' + QuickKey + '"' +
-    KsBuildReassignArgs;
+    KsBuildReassignArgs +
+    ' -ResultLog "' + ResultLog + '"';
 
   if not Exec('powershell.exe', Cmd, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
   begin
     Log('Keyboard shortcuts: failed to start PowerShell');
-    MsgBox(ExpandConstant('{cm:KsApplyFailed}'), mbError, MB_OK);
+    Detail := '';
+    if WizardIsComponentSelected('revit2022') then Detail := Detail + KsShortcutsPath('2022') + #13#10;
+    if WizardIsComponentSelected('revit2023') then Detail := Detail + KsShortcutsPath('2023') + #13#10;
+    if WizardIsComponentSelected('revit2025') then Detail := Detail + KsShortcutsPath('2025') + #13#10;
+    if WizardIsComponentSelected('revit2026') then Detail := Detail + KsShortcutsPath('2026') + #13#10;
+    KsShowApplyFailed(Trim(Detail));
     Exit;
   end;
 
   if ResultCode <> 0 then
   begin
     Log('Keyboard shortcuts: PowerShell exit code ' + IntToStr(ResultCode));
-    MsgBox(ExpandConstant('{cm:KsApplyFailed}'), mbError, MB_OK);
+    Detail := KsReadApplyLog(ResultLog);
+    if Detail = '' then
+    begin
+      if WizardIsComponentSelected('revit2022') then Detail := Detail + KsShortcutsPath('2022') + #13#10;
+      if WizardIsComponentSelected('revit2023') then Detail := Detail + KsShortcutsPath('2023') + #13#10;
+      if WizardIsComponentSelected('revit2025') then Detail := Detail + KsShortcutsPath('2025') + #13#10;
+      if WizardIsComponentSelected('revit2026') then Detail := Detail + KsShortcutsPath('2026') + #13#10;
+      Detail := Trim(Detail);
+    end;
+    KsShowApplyFailed(Detail);
     Exit;
   end;
 
