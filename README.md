@@ -18,7 +18,7 @@ In the UI the product appears as **BCF Issues** / **Замечания BCF**.
 | **Windows Viewer** | Edit BCF without Revit |
 | **BCF** | Read 1.0–3.0 · write 2.1 or 3.0 |
 | **Languages** | English, Russian |
-| **Version** | 1.0.24 |
+| **Version** | 1.0.25 |
 
 ---
 
@@ -44,10 +44,11 @@ In the UI the product appears as **BCF Issues** / **Замечания BCF**.
 Look for `SmartBCFier-*-Setup.exe`.
 
 1. Close Revit if you install the add-in.
-2. Run the Setup and pick Revit year(s) and/or Windows Viewer.
+2. Run the Setup, choose language (EN/RU), then pick Revit year(s) and/or Windows Viewer.
 3. In Revit open the **BCF Issues** ribbon panel.
 
-Per-user install — no admin rights. Full steps, ZIP layout, shortcuts (VB / SS), and uninstall: **[Installation guide](docs/install.md)**.
+Per-user install — no admin rights. Full steps, ZIP layout, shortcuts (VB / SS), and uninstall: **[Installation guide](docs/install.md)**.  
+What changed between releases: **[Changelog](CHANGELOG.md)**.
 
 ---
 
@@ -120,6 +121,8 @@ Modifications: Copyright (c) Kanukhin Aleksandr
 No warranty. Full text: [`LICENSE`](LICENSE). Third-party notices: [`NOTICE`](NOTICE).
 
 Database icon for “Send to DB”: [Flaticon / Magnific](https://www.flaticon.com/free-icons/database).
+
+**Quick BCF** (region capture and on-screen annotation) adapts UI patterns and code from **[Sitch](https://github.com/phalladar/Sitch)** (MIT) by [phalladar](https://github.com/phalladar). See also [`NOTICE`](NOTICE).
 
 ---
 

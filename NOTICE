@@ -14,11 +14,12 @@ Smart BCFier modifications
 Copyright (c) Kanukhin A.
 Distributed under the GNU General Public License v3 (see LICENSE).
 
-Annotate / screenshot markup
-----------------------------
-Portions inspired by or adapted from Sitch-related annotation UI patterns.
-See comments under Bcfier/Annotate/. Respect the licenses of those upstream sources
-(typically MIT where noted in file headers).
+Annotate / screenshot markup (Quick BCF)
+----------------------------------------
+Portions inspired by or adapted from Sitch (screen capture / annotation editor):
+https://github.com/phalladar/Sitch
+Copyright (c) phalladar and contributors; typically MIT (see upstream LICENSE
+and comments under Bcfier/Annotate/).
 
 Icons
 -----

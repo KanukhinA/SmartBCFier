@@ -36,7 +36,7 @@ namespace Bcfier.Revit.Entry
         string assetsDll = Path.Combine(_path, "Bcfier.dll");
 
         // Отдельные кнопки: у подпунктов SplitButton хоткеи Revit часто не срабатывают.
-        // CommandId: …%Add-Ins%{Loc.RibbonPanel}%BCFier и …%BCFierQuickBcf
+        // CommandId (2× CustomCtrl_): …%Add-Ins%{Loc.RibbonPanel}%BCFier и …%BCFierQuickBcf
         var mainData = new PushButtonData("BCFier",
           Loc.RibbonButton,
           dll,

@@ -21,14 +21,15 @@ Installers and ZIPs are published on **GitHub Releases** (the `dist/` folder is 
 
 1. Close Revit if you install the add-in (otherwise `KeyboardShortcuts.xml` may not update).
 2. Run `SmartBCFier-*-Setup.exe`.
-3. Choose components:
+3. Choose setup language (**English** / **Русский**). The same choice becomes the default UI language for the Revit add-in and the Windows Viewer (`Language` in `%LocalAppData%\BCFier\settings.config`). You can change it later in Settings.
+4. Choose components:
    - Add-in for Autodesk Revit 2022 / 2023 / 2025 / 2026
    - **BCFier for Windows** (Viewer without Revit)
-4. Optional keyboard shortcuts (defaults):
+5. Optional keyboard shortcuts (defaults):
    - **VB** — BCF Issues panel
    - **SS** — Quick BCF  
    If a key is taken, the wizard lets you change ours or reassign the other command.
-5. Revit: start Revit → ribbon panel **BCF Issues** / **Замечания BCF**.  
+6. Revit: start Revit → ribbon panel **BCF Issues** / **Замечания BCF**.  
    Viewer: Start menu (and optional desktop) → `BCFier.Win.exe`.
 
 Install is **per-user** — no administrator rights.

@@ -4,6 +4,7 @@
 
 | Doc | EN | RU |
 |-----|----|----|
+| Changelog | [CHANGELOG.md](../CHANGELOG.md) | [CHANGELOG.ru.md](../CHANGELOG.ru.md) |
 | Install / download Setup | [install.md](install.md) | [install.ru.md](install.ru.md) |
 | User guide | [user-guide.md](user-guide.md) | [user-guide.ru.md](user-guide.ru.md) |
 | BCF extensions (extra files we save) | [bcf-extensions.md](bcf-extensions.md) | [bcf-extensions.ru.md](bcf-extensions.ru.md) |

@@ -43,7 +43,19 @@
   <Grid x:Name="RootGrid" ClipToBounds="True">
     <Image x:Name="FreezeImage" Stretch="Fill" IsHitTestVisible="False" />
 
-    <Path x:Name="DimPath" Fill="#661A2330" IsHitTestVisible="False" />
+    <!-- Four-rect dim (not CombinedGeometry) — cheap to update on every mouse move. -->
+    <Canvas x:Name="DimLayer" IsHitTestVisible="False">
+      <Rectangle x:Name="DimTop" Fill="#661A2330" />
+      <Rectangle x:Name="DimLeft" Fill="#661A2330" />
+      <Rectangle x:Name="DimRight" Fill="#661A2330" />
+      <Rectangle x:Name="DimBottom" Fill="#661A2330" />
+      <Rectangle
+        x:Name="SelRect"
+        Stroke="#FF0DA9CA"
+        StrokeThickness="2"
+        Fill="Transparent"
+        Visibility="Collapsed" />
+    </Canvas>
 
     <Canvas x:Name="SelectLayer"
             Background="Transparent"
@@ -51,13 +63,6 @@
             MouseMove="Select_MouseMove"
             MouseLeftButtonUp="Select_MouseUp"
             MouseRightButtonDown="Select_RightDown" />
-    <Rectangle
-      x:Name="SelRect"
-      Stroke="#FF0DA9CA"
-      StrokeThickness="2"
-      Fill="Transparent"
-      Visibility="Collapsed"
-      IsHitTestVisible="False" />
 
     <Border
       x:Name="CanvasFrame"
@@ -85,12 +90,18 @@
       </Grid>
     </Border>
 
+    <!-- Sitch-style crop resize handles (8) around the selection after initial capture -->
+    <Canvas
+      x:Name="CropHandleLayer"
+      Visibility="Collapsed"
+      IsHitTestVisible="True" />
+
+    <!-- Absolute HUD layer: Margin-in-Grid was recentering the chrome strip under ElementHost. -->
+    <Canvas x:Name="HudLayer" IsHitTestVisible="True">
     <!-- Future Cap–like: vertical tool rail anchored to selection edge -->
     <Border
       x:Name="ToolRailHost"
       Visibility="Collapsed"
-      HorizontalAlignment="Left"
-      VerticalAlignment="Top"
       Padding="6,8"
       Background="{StaticResource HudBrush.Glass}"
       BorderBrush="{StaticResource HudBrush.GlassBorder}"
@@ -106,8 +117,6 @@
     <Border
       x:Name="ChromeHost"
       Visibility="Collapsed"
-      HorizontalAlignment="Left"
-      VerticalAlignment="Top"
       Padding="10,8"
       Background="{StaticResource HudBrush.Glass}"
       BorderBrush="{StaticResource HudBrush.GlassBorder}"
@@ -259,6 +268,7 @@
         <Button x:Name="CloseBtn" Style="{StaticResource HudGhostButton}" ToolTip="Cancel" Click="Close_Click" Width="36" Height="36" Margin="8,0,0,0" />
       </WrapPanel>
     </Border>
+    </Canvas>
 
     <Popup
       x:Name="GearPopup"

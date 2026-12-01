@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
+using Bcfier.Data;
 using Bcfier.Localization;
 using ClosedXML.Excel;
 using PdfSharp.Drawing;
@@ -40,6 +42,7 @@ namespace Bcfier.ReportTable
       IList<ReportTableUserGroup> commentGroups = context.Groups ?? groups;
       int gridColCount = Math.Max(1, visibleColumns.Count + (context.ShowRowNumbers ? 1 : 0));
       ResolveExcelImageBox(context.SnapshotMaxHeight, out int imageMaxHeightPx, out int imageMaxWidthPx);
+      IList<ReportTableRow> exportRows = rows ?? Array.Empty<ReportTableRow>();
 
       using (var workbook = new XLWorkbook())
       {
@@ -49,11 +52,11 @@ namespace Bcfier.ReportTable
         r = WriteExcelProtocolHeader(sheet, context, gridColCount, r);
         WriteExcelGridHeader(sheet, visibleColumns, context.ShowRowNumbers, r);
         r++;
+        int firstDataRow = r;
 
-        foreach (ReportTableRow row in rows ?? Array.Empty<ReportTableRow>())
+        foreach (ReportTableRow row in exportRows)
         {
           int c = 1;
-          int startCol = 1;
           if (context.ShowRowNumbers)
           {
             IXLCell numCell = sheet.Cell(r, c);
@@ -116,8 +119,6 @@ namespace Bcfier.ReportTable
             c++;
           }
 
-          ApplyExcelRowFill(sheet, r, startCol, c - 1, row, context.RowColorBy);
-
           if (hasImage)
           {
             // Высота строки под стопку миниатюр выбранного размера (+ зазор и место под текст).
@@ -129,9 +130,19 @@ namespace Bcfier.ReportTable
           r++;
         }
 
+        int lastDataRow = Math.Max(firstDataRow, r - 1);
+        // Запас строк под правки в Excel: выпадающие списки и CF действуют и ниже данных.
+        int validationLastRow = Math.Max(lastDataRow, firstDataRow + Math.Max(exportRows.Count, 1) + 49);
+
+        ApplyExcelListValidations(
+          workbook, sheet, visibleColumns, context.ShowRowNumbers, firstDataRow, validationLastRow);
+        ApplyExcelConditionalRowFormats(
+          sheet, visibleColumns, context, firstDataRow, validationLastRow, gridColCount);
+
         sheet.Columns().AdjustToContents(1, 48);
         if (context.ShowRowNumbers)
           sheet.Column(1).Width = 6;
+
         workbook.SaveAs(path);
       }
     }
@@ -747,23 +758,222 @@ namespace Bcfier.ReportTable
       public ReportTableTextAlign Align { get; set; } = ReportTableTextAlign.Left;
     }
 
-    private static void ApplyExcelRowFill(
+    /// <summary>
+    /// Выпадающие списки Excel для статуса / типа / приоритета / меток
+    /// (значения на скрытом листе _Lists).
+    /// </summary>
+    private static void ApplyExcelListValidations(
+      XLWorkbook workbook,
       IXLWorksheet sheet,
-      int rowIndex,
-      int firstCol,
-      int lastCol,
-      ReportTableRow row,
-      ReportRowColorBy colorBy)
+      IList<ReportTableColumnConfig> visibleColumns,
+      bool showRowNumbers,
+      int firstDataRow,
+      int lastDataRow)
     {
-      if (lastCol < firstCol)
+      if (visibleColumns == null || firstDataRow > lastDataRow)
         return;
 
-      string fillHex = ReportRowConditionalFormat.TryGetFillHex(row, colorBy);
-      if (string.IsNullOrEmpty(fillHex))
+      var dropdownKinds = new[]
+      {
+        ReportTableColumnKind.TopicStatus,
+        ReportTableColumnKind.TopicType,
+        ReportTableColumnKind.Priority,
+        ReportTableColumnKind.Labels
+      };
+
+      bool anyDropdownColumn = visibleColumns.Any(c => dropdownKinds.Contains(c.Kind));
+      if (!anyDropdownColumn)
         return;
 
-      sheet.Range(rowIndex, firstCol, rowIndex, lastCol).Style.Fill.BackgroundColor =
-        XLColor.FromHtml(fillHex);
+      IXLWorksheet lists = workbook.Worksheets.Add("_Lists");
+      lists.Visibility = XLWorksheetVisibility.Hidden;
+
+      int listCol = 1;
+      var listRanges = new Dictionary<ReportTableColumnKind, IXLRange>();
+
+      void WriteList(ReportTableColumnKind kind, IEnumerable<string> names)
+      {
+        List<string> values = (names ?? Enumerable.Empty<string>())
+          .Where(n => !string.IsNullOrWhiteSpace(n))
+          .Select(n => n.Trim())
+          .Distinct(StringComparer.CurrentCultureIgnoreCase)
+          .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)
+          .ToList();
+        if (values.Count == 0)
+          return;
+
+        lists.Cell(1, listCol).Value = kind.ToString();
+        for (int i = 0; i < values.Count; i++)
+          lists.Cell(i + 2, listCol).Value = values[i];
+
+        listRanges[kind] = lists.Range(2, listCol, values.Count + 1, listCol);
+        listCol++;
+      }
+
+      WriteList(ReportTableColumnKind.TopicStatus, Globals.AvailStatuses);
+      WriteList(ReportTableColumnKind.TopicType, Globals.AvailTypes);
+      WriteList(ReportTableColumnKind.Priority, Globals.AvailPriorities);
+      WriteList(ReportTableColumnKind.Labels, Globals.AvailLabels);
+
+      if (listRanges.Count == 0)
+      {
+        workbook.Worksheets.Delete(lists.Name);
+        return;
+      }
+
+      int col = showRowNumbers ? 2 : 1;
+      foreach (ReportTableColumnConfig config in visibleColumns)
+      {
+        if (listRanges.TryGetValue(config.Kind, out IXLRange source))
+        {
+          IXLRange target = sheet.Range(firstDataRow, col, lastDataRow, col);
+          IXLDataValidation validation = target.CreateDataValidation();
+          validation.List(source, true);
+          validation.IgnoreBlanks = true;
+          validation.InCellDropdown = true;
+          validation.ShowErrorMessage = false;
+        }
+
+        col++;
+      }
+    }
+
+    /// <summary>
+    /// Настоящее условное форматирование Excel: красит всю строку данных,
+    /// если ячейка поля RowColorBy равна значению из палитры Настроек.
+    /// </summary>
+    private static void ApplyExcelConditionalRowFormats(
+      IXLWorksheet sheet,
+      IList<ReportTableColumnConfig> visibleColumns,
+      ReportExportContext context,
+      int firstDataRow,
+      int lastDataRow,
+      int lastCol)
+    {
+      if (context == null || context.RowColorBy == ReportRowColorBy.None)
+        return;
+      if (visibleColumns == null || firstDataRow > lastDataRow || lastCol < 1)
+        return;
+
+      ReportTableColumnKind triggerKind = ToColumnKind(context.RowColorBy);
+      int triggerCol = FindColumnIndex(visibleColumns, context.ShowRowNumbers, triggerKind);
+      if (triggerCol <= 0)
+        return;
+
+      string triggerLetter = GetExcelColumnLetter(triggerCol);
+      IXLRange dataRange = sheet.Range(firstDataRow, 1, lastDataRow, lastCol);
+
+      foreach (KeyValuePair<string, string> pair in GetConditionalFillMap(context.RowColorBy))
+      {
+        string value = pair.Key;
+        string fillHex = pair.Value;
+        if (string.IsNullOrWhiteSpace(value) || string.IsNullOrWhiteSpace(fillHex))
+          continue;
+
+        // Относительная строка = первая строка диапазона; Excel сдвигает по строкам сам.
+        string formula = string.Format(
+          "=${0}{1}=\"{2}\"",
+          triggerLetter,
+          firstDataRow,
+          EscapeExcelFormulaString(value));
+
+        dataRange.AddConditionalFormat()
+          .WhenIsTrue(formula)
+          .Fill.SetBackgroundColor(XLColor.FromHtml(fillHex));
+      }
+    }
+
+    private static ReportTableColumnKind ToColumnKind(ReportRowColorBy colorBy)
+    {
+      switch (colorBy)
+      {
+        case ReportRowColorBy.TopicType:
+          return ReportTableColumnKind.TopicType;
+        case ReportRowColorBy.Priority:
+          return ReportTableColumnKind.Priority;
+        case ReportRowColorBy.Labels:
+          return ReportTableColumnKind.Labels;
+        default:
+          return ReportTableColumnKind.TopicStatus;
+      }
+    }
+
+    private static int FindColumnIndex(
+      IList<ReportTableColumnConfig> visibleColumns,
+      bool showRowNumbers,
+      ReportTableColumnKind kind)
+    {
+      int col = showRowNumbers ? 2 : 1;
+      foreach (ReportTableColumnConfig config in visibleColumns)
+      {
+        if (config.Kind == kind)
+          return col;
+        col++;
+      }
+
+      return -1;
+    }
+
+    private static IEnumerable<KeyValuePair<string, string>> GetConditionalFillMap(ReportRowColorBy colorBy)
+    {
+      IEnumerable<string> names;
+      string listKind;
+      switch (colorBy)
+      {
+        case ReportRowColorBy.TopicType:
+          names = Globals.AvailTypes;
+          listKind = "type";
+          break;
+        case ReportRowColorBy.Priority:
+          names = Globals.AvailPriorities;
+          listKind = "priority";
+          break;
+        case ReportRowColorBy.Labels:
+          names = Globals.AvailLabels;
+          listKind = "label";
+          break;
+        default:
+          names = Globals.AvailStatuses;
+          listKind = "status";
+          break;
+      }
+
+      var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+      foreach (string name in names ?? Enumerable.Empty<string>())
+      {
+        if (string.IsNullOrWhiteSpace(name))
+          continue;
+        string trimmed = name.Trim();
+        if (!seen.Add(trimmed))
+          continue;
+
+        string tint = ReportRowConditionalFormat.TintHex(
+          Globals.GetListColor(listKind, trimmed),
+          0.22);
+        yield return new KeyValuePair<string, string>(trimmed, tint);
+      }
+    }
+
+    private static string EscapeExcelFormulaString(string value)
+    {
+      return (value ?? string.Empty).Replace("\"", "\"\"");
+    }
+
+    private static string GetExcelColumnLetter(int columnNumber)
+    {
+      if (columnNumber <= 0)
+        return "A";
+
+      var sb = new StringBuilder();
+      int n = columnNumber;
+      while (n > 0)
+      {
+        n--;
+        sb.Insert(0, (char)('A' + n % 26));
+        n /= 26;
+      }
+
+      return sb.ToString();
     }
 
     private static XSolidBrush CreatePdfRowFill(ReportTableRow row, ReportRowColorBy colorBy)

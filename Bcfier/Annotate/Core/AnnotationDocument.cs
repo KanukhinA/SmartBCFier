@@ -20,10 +20,45 @@ namespace Bcfier.Annotate.Core
         BaseImage.Freeze();
     }
 
-    public BitmapSource BaseImage { get; }
+    public BitmapSource BaseImage { get; private set; }
     public IReadOnlyList<Annotation> Annotations => _annotations;
     public int NextNumber => _nextNumber;
     public event Action Changed;
+
+    /// <summary>
+    /// Replace the cropped base image and shift annotations so they stay glued to the freeze
+    /// content. <paramref name="shiftX"/>/<paramref name="shiftY"/> are oldOrigin - newOrigin
+    /// in document pixels. Undo history is cleared (base image is not in the undo stack).
+    /// </summary>
+    public void RebaseCrop(BitmapSource newBase, double shiftX, double shiftY)
+    {
+      if (newBase == null)
+        throw new ArgumentNullException(nameof(newBase));
+
+      if (newBase.CanFreeze && !newBase.IsFrozen)
+        newBase.Freeze();
+
+      BaseImage = newBase;
+      _undo.Clear();
+      _redo.Clear();
+
+      if (Math.Abs(shiftX) > 0.01 || Math.Abs(shiftY) > 0.01)
+      {
+        var delta = new Vector(shiftX, shiftY);
+        foreach (Annotation a in _annotations)
+          a.MoveBy(delta);
+      }
+
+      var visible = new Rect(0, 0, newBase.PixelWidth, newBase.PixelHeight);
+      for (int i = _annotations.Count - 1; i >= 0; i--)
+      {
+        Rect b = _annotations[i].Bounds;
+        if (b.IsEmpty || !b.IntersectsWith(visible))
+          _annotations.RemoveAt(i);
+      }
+
+      RaiseChanged();
+    }
 
     public Color Stroke { get; set; } = Color.FromRgb(0x00, 0x5E, 0x96);
     /// <summary>Sitch WidthPresetValues: 2, 4, 8, 16, 28 — default mid.</summary>

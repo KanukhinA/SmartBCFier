@@ -18,7 +18,7 @@
 | **Windows Viewer** | Правка BCF без Revit |
 | **BCF** | Чтение 1.0–3.0 · запись 2.1 или 3.0 |
 | **Языки** | русский, английский |
-| **Версия** | 1.0.24 |
+| **Версия** | 1.0.25 |
 
 ---
 
@@ -44,10 +44,11 @@
 Файл: `SmartBCFier-*-Setup.exe`.
 
 1. Закройте Revit, если ставите add-in.
-2. Запустите Setup, выберите год(ы) Revit и/или Windows Viewer.
+2. Запустите Setup, выберите язык (EN/RU), затем год(ы) Revit и/или Windows Viewer.
 3. В Revit откройте панель **«Замечания BCF»**.
 
-Установка per-user, права администратора не нужны. Подробности, ZIP, горячие клавиши (VB / SS), удаление: **[Установка](docs/install.ru.md)**.
+Установка per-user, права администратора не нужны. Подробности, ZIP, горячие клавиши (VB / SS), удаление: **[Установка](docs/install.ru.md)**.  
+Что менялось между релизами: **[Журнал изменений](CHANGELOG.ru.md)**.
 
 ---
 
@@ -120,6 +121,8 @@ Copyright (c) 2013–2016 Matteo Cominetti
 Без гарантий. Текст: [`LICENSE`](LICENSE). Атрибуция: [`NOTICE`](NOTICE).
 
 Иконка БД для «Отправить в БД»: [Flaticon / Magnific](https://www.flaticon.com/free-icons/database).
+
+**Quick BCF** (захват области и аннотации на экране) опирается на UI-паттерны и код из **[Sitch](https://github.com/phalladar/Sitch)** (MIT), автор [phalladar](https://github.com/phalladar). См. также [`NOTICE`](NOTICE).
 
 ---
 

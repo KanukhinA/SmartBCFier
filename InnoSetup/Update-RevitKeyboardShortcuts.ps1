@@ -135,24 +135,66 @@ function Join-ShortcutParts([string[]] $parts) {
     return ($norm -join '#')
 }
 
-function Get-BcfierCommandIds {
-    # «Замечания BCF» via char codes so the script stays correct even without UTF-8 BOM
-    $panelRu = -join @(
+function Get-RuPanelName {
+    # «Замечания BCF» — без кириллицы в исходнике (BOM/encoding PS 5.1)
+    -join @(
         [char]0x0417, [char]0x0430, [char]0x043C, [char]0x0435, [char]0x0447,
         [char]0x0430, [char]0x043D, [char]0x0438, [char]0x044F, [char]0x0020,
         [char]0x0042, [char]0x0043, [char]0x0046
     )
+}
+
+function Get-RuQuickButtonName {
+    # «Быстрый BCF»
+    -join @(
+        [char]0x0411, [char]0x044B, [char]0x0441, [char]0x0442, [char]0x0440,
+        [char]0x044B, [char]0x0439, [char]0x0020, [char]0x0042, [char]0x0043, [char]0x0046
+    )
+}
+
+function Get-RuSharedPanelName {
+    # «Общие» (панель SP)
+    -join @(
+        [char]0x041E, [char]0x0431, [char]0x0449, [char]0x0438, [char]0x0435
+    )
+}
+
+function Get-BcfierCommandIdSets {
+    $panelRu = Get-RuPanelName
+    $quickRu = Get-RuQuickButtonName
+    $spPanel = Get-RuSharedPanelName
     $panels = @($panelRu, 'BCF Remarks')
-    $ids = New-Object System.Collections.Generic.List[string]
+
+    $main = New-Object System.Collections.Generic.List[string]
+    $quick = New-Object System.Collections.Generic.List[string]
+    # Id, с которых нужно снять VB/SS (иначе несколько команд с одним SS → Revit ждёт Enter)
+    $clear = New-Object System.Collections.Generic.List[string]
+
     foreach ($panel in $panels) {
-        # Актуальные id: отдельные PushButton на панели
-        $ids.Add("CustomCtrl_%CustomCtrl_%CustomCtrl_%Add-Ins%$panel%BCFier")
-        $ids.Add("CustomCtrl_%CustomCtrl_%CustomCtrl_%Add-Ins%$panel%BCFierQuickBcf")
-        # Старые id SplitButton — оставляем, чтобы не ломать уже прописанные хоткеи
-        $ids.Add("CustomCtrl_%CustomCtrl_%CustomCtrl_%Add-Ins%$panel%BCFierSplit%BCFier")
-        $ids.Add("CustomCtrl_%CustomCtrl_%CustomCtrl_%Add-Ins%$panel%BCFierSplit%BCFierQuickBcf")
+        # Только актуальные Add-Ins PushButton: ДВА CustomCtrl_% (как eTransmit).
+        [void]$main.Add("CustomCtrl_%CustomCtrl_%Add-Ins%$panel%BCFier")
+        [void]$quick.Add("CustomCtrl_%CustomCtrl_%Add-Ins%$panel%BCFierQuickBcf")
+
+        # Старый Split / ошибочный третий CustomCtrl_ — только очистка
+        [void]$clear.Add("CustomCtrl_%CustomCtrl_%CustomCtrl_%Add-Ins%$panel%BCFierSplit%BCFier")
+        [void]$clear.Add("CustomCtrl_%CustomCtrl_%CustomCtrl_%Add-Ins%$panel%BCFierSplit%BCFierQuickBcf")
+        [void]$clear.Add("CustomCtrl_%CustomCtrl_%CustomCtrl_%Add-Ins%$panel%BCFier")
+        [void]$clear.Add("CustomCtrl_%CustomCtrl_%CustomCtrl_%Add-Ins%$panel%BCFierQuickBcf")
     }
-    return $ids
+
+    # SP не трогаем назначением: тот же SS/VB + кнопка Add-Ins = конфликт и Enter после SS.
+    # Снимаем то, что успели прописать ранее.
+    [void]$clear.Add("CustomCtrl_%CustomCtrl_%SP%$spPanel%$panelRu")
+    [void]$clear.Add("CustomCtrl_%CustomCtrl_%SP%$spPanel%$quickRu")
+    [void]$clear.Add("CustomCtrl_%CustomCtrl_%CustomCtrl_%SP%$spPanel%BcfToolsSplit%$panelRu")
+    [void]$clear.Add("CustomCtrl_%CustomCtrl_%CustomCtrl_%SP%$spPanel%BcfToolsSplit%$quickRu")
+
+    return @{
+        Main        = @($main)
+        Quick       = @($quick)
+        LegacyWrong = @($clear)
+        All         = @($main + $quick + $clear)
+    }
 }
 
 function Get-ShortcutsFile([string] $year) {
@@ -243,9 +285,11 @@ try {
     if ($BcfShortcut -eq $QuickShortcut) { throw 'BcfShortcut and QuickShortcut must differ' }
 
     $reassignMap = Parse-Reassign $Reassign
-    $allIds = Get-BcfierCommandIds
-    $bcfIds = @($allIds | Where-Object { $_.EndsWith('%BCFier') })
-    $quickIds = @($allIds | Where-Object { $_.EndsWith('%BCFierQuickBcf') })
+    $idSets = Get-BcfierCommandIdSets
+    $allIds = @($idSets.All)
+    $bcfIds = @($idSets.Main)
+    $quickIds = @($idSets.Quick)
+    $legacyWrongIds = @($idSets.LegacyWrong)
 
     $results = @()
     $failedPaths = New-Object System.Collections.Generic.List[string]
@@ -300,7 +344,16 @@ try {
                 }
             }
 
-            # 3) Назначить команды BCFier
+            # 3) Убрать Shortcuts у ошибочных id (лишний CustomCtrl_)
+            foreach ($id in $legacyWrongIds) {
+                $escapedId = $id.Replace("'", "''")
+                $item = $doc.SelectSingleNode("/Shortcuts/ShortcutItem[@CommandId='$escapedId']")
+                if ($item) {
+                    [void]$item.RemoveAttribute('Shortcuts')
+                }
+            }
+
+            # 4) Назначить актуальные команды (Smart BCFier + SP)
             foreach ($id in $bcfIds) {
                 $item = Ensure-CommandItem $doc $id
                 Set-ItemShortcut $item $BcfShortcut

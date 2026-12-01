@@ -69,7 +69,7 @@ On-disk format: [Documents/custom-fields.xml](bcf-extensions.md#2-documentscusto
 
 ### Excel
 
-Export writes an `.xlsx` protocol: layout header, custom-field blocks, visible columns, wrapped text, embedded snapshots.
+Export writes an `.xlsx` protocol: layout header, custom-field blocks, visible columns, wrapped text, embedded snapshots. Status, type, priority and label columns get dropdown lists from Settings. If row coloring is set in layout, Excel conditional formatting rules are written (not static fills).
 
 Import (**Excel**) maps sheet → BCF fields (columns enabled in the table, plus title). Images in cells become topic snapshots.
 

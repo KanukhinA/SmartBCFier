@@ -29,6 +29,12 @@ namespace Bcfier.Revit.Standalone
         {
             try
             {
+                // SP уже встраивает BCFier (кнопки + drop-hook). Если оба add-in активны,
+                // standalone грузит Bcfier.dll из Addins раньше SP → Revit держит эту копию
+                // (тот же AssemblyVersion), а свежая рядом с SP_Addin игнорируется.
+                if (IsSpHostPresent(application))
+                    return Result.Succeeded;
+
                 // До открытия панели: ClosedXML/OpenXml должны резолвиться из нашей папки.
                 BcfierRevitHost.EnsurePrivateAssemblyResolve();
                 Loc.ApplyCultureFromSettings();
@@ -38,9 +44,9 @@ namespace Bcfier.Revit.Standalone
                 string revitDll = Path.Combine(path, "Bcfier.Revit.dll");
 
                 // Отдельные PushButton (не Split): у пунктов SplitButton Revit часто
-                // не вызывает команду по KeyboardShortcuts. CommandId:
-                // CustomCtrl_%…%Add-Ins%{Loc.RibbonPanel}%BCFier
-                // CustomCtrl_%…%Add-Ins%{Loc.RibbonPanel}%BCFierQuickBcf
+                // не вызывает команду по KeyboardShortcuts. CommandId (2× CustomCtrl_):
+                // CustomCtrl_%CustomCtrl_%Add-Ins%{Loc.RibbonPanel}%BCFier
+                // CustomCtrl_%CustomCtrl_%Add-Ins%{Loc.RibbonPanel}%BCFierQuickBcf
                 var mainData = new PushButtonData(
                     "BCFier",
                     Loc.RibbonButton,
@@ -91,10 +97,18 @@ namespace Bcfier.Revit.Standalone
 
         /// <summary>
         /// Имена сборок/манифестов других продуктов, которые уже перехватывают drop .bcf.
-        /// Пустые — standalone всегда ставит свой хук.
+        /// SP.addin — хост SP со своим BcfRevitDropHook.
         /// </summary>
-        private static readonly string[] ForeignDropHandlerAssemblies = { };
-        private static readonly string[] ForeignDropHandlerManifests = { };
+        private static readonly string[] ForeignDropHandlerAssemblies = { "SP_Addin" };
+        private static readonly string[] ForeignDropHandlerManifests = { "SP.addin" };
+
+        /// <summary>
+        /// Рядом лежит SP.addin — BCFier уже встроен в SP, standalone не поднимаем.
+        /// </summary>
+        private static bool IsSpHostPresent(UIControlledApplication application)
+        {
+            return ManifestExistsInAddins(application, "SP.addin");
+        }
 
         /// <summary>
         /// Другой add-in уже обслуживает drop .bcf — не ставим второй хук.
@@ -122,9 +136,18 @@ namespace Bcfier.Revit.Standalone
                 }
             }
 
-            if (ForeignDropHandlerManifests.Length == 0)
-                return false;
+            foreach (string manifest in ForeignDropHandlerManifests)
+            {
+                if (!string.IsNullOrWhiteSpace(manifest)
+                    && ManifestExistsInAddins(application, manifest))
+                    return true;
+            }
 
+            return false;
+        }
+
+        private static bool ManifestExistsInAddins(UIControlledApplication application, string manifestFileName)
+        {
             try
             {
                 string root = Path.Combine(
@@ -147,12 +170,8 @@ namespace Bcfier.Revit.Standalone
                 candidates.AddRange(new[] { "2022", "2023", "2024", "2025", "2026" });
                 foreach (string folder in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
                 {
-                    foreach (string manifest in ForeignDropHandlerManifests)
-                    {
-                        if (!string.IsNullOrWhiteSpace(manifest)
-                            && File.Exists(Path.Combine(root, folder, manifest)))
-                            return true;
-                    }
+                    if (File.Exists(Path.Combine(root, folder, manifestFileName)))
+                        return true;
                 }
             }
             catch

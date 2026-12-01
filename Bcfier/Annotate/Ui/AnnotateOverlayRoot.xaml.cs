@@ -68,6 +68,16 @@ namespace Bcfier.Annotate.Ui
     private bool _editingIsNew;
     private string _editingOriginalText;
     private bool _restoringToolSettings;
+
+    // Sitch DocumentCanvas crop handles: TL, TR, BR, BL, Top, Right, Bottom, Left
+    private readonly Border[] _cropHandles = new Border[8];
+    private int _cropHandleIndex = -1;
+    private bool _cropResizing;
+    private Rect _cropResizeStart;
+    private Int32Rect _cropResizeStartPx;
+    private const double CropHandleSize = 10;
+    private const double CropMinDip = 24;
+
     // Sitch FontSizeCombo ItemsSource
     private static readonly double[] FontSizePresets = { 12, 14, 16, 20, 24, 28, 34, 40, 48, 64, 80, 96 };
 
@@ -127,6 +137,7 @@ namespace Bcfier.Annotate.Ui
         ToolRailHost.Visibility = Visibility.Collapsed;
         ChromeHost.Visibility = Visibility.Collapsed;
         CanvasFrame.Visibility = Visibility.Collapsed;
+        CropHandleLayer.Visibility = Visibility.Collapsed;
         SelRect.Visibility = Visibility.Collapsed;
         UpdateDim(Rect.Empty);
         Cursor = Cursors.Cross;
@@ -257,6 +268,38 @@ namespace Bcfier.Annotate.Ui
       FontSizeCombo.SelectedItem = 28d;
       FontSizeCombo.SelectionChanged += (_, __) => CommitFontSize();
       FontSizeCombo.LostFocus += (_, __) => CommitFontSize();
+
+      BuildCropHandles();
+    }
+
+    private void BuildCropHandles()
+    {
+      CropHandleLayer.Children.Clear();
+      Cursor[] cursors =
+      {
+        Cursors.SizeNWSE, Cursors.SizeNESW, Cursors.SizeNWSE, Cursors.SizeNESW,
+        Cursors.SizeNS, Cursors.SizeWE, Cursors.SizeNS, Cursors.SizeWE
+      };
+      for (int i = 0; i < 8; i++)
+      {
+        var handle = new Border
+        {
+          Width = CropHandleSize,
+          Height = CropHandleSize,
+          Background = Brushes.White,
+          BorderBrush = new SolidColorBrush(Color.FromRgb(0x0D, 0xA9, 0xCA)),
+          BorderThickness = new Thickness(1.5),
+          Cursor = cursors[i],
+          Tag = i,
+          SnapsToDevicePixels = true
+        };
+        handle.MouseLeftButtonDown += CropHandle_MouseLeftButtonDown;
+        handle.MouseMove += CropHandle_MouseMove;
+        handle.MouseLeftButtonUp += CropHandle_MouseLeftButtonUp;
+        handle.LostMouseCapture += CropHandle_LostMouseCapture;
+        _cropHandles[i] = handle;
+        CropHandleLayer.Children.Add(handle);
+      }
     }
 
     private Button CreateSwatchButton(string hex, bool isCustom)
@@ -485,7 +528,14 @@ namespace Bcfier.Annotate.Ui
       if (_phase != Phase.Selecting || _selStart == null || e.LeftButton != MouseButtonState.Pressed)
         return;
       Point p = e.GetPosition(RootGrid);
-      _selDip = Normalize(_selStart.Value, p);
+      Rect next = Normalize(_selStart.Value, p);
+      // Skip no-op updates (sub-pixel jitter) to cut layout/render churn.
+      if (Math.Abs(next.X - _selDip.X) < 0.5
+          && Math.Abs(next.Y - _selDip.Y) < 0.5
+          && Math.Abs(next.Width - _selDip.Width) < 0.5
+          && Math.Abs(next.Height - _selDip.Height) < 0.5)
+        return;
+      _selDip = next;
       PlaceSelRect(_selDip);
       UpdateDim(_selDip);
     }
@@ -542,6 +592,8 @@ namespace Bcfier.Annotate.Ui
       UpdateDim(_selDip);
       ToolRailHost.Visibility = Visibility.Visible;
       ChromeHost.Visibility = Visibility.Visible;
+      CropHandleLayer.Visibility = _skipSelect ? Visibility.Collapsed : Visibility.Visible;
+      PositionCropHandles();
       UpdateOptionPanelsVisibility();
       UpdateUndoRedoEnabled();
       UpdateSwatchSelection();
@@ -653,13 +705,14 @@ namespace Bcfier.Annotate.Ui
         // Visibility swaps (ArrowPanel / TextPanel) must finish layout before measure.
         RootGrid.UpdateLayout();
         PositionHudNearSelection();
-      }), System.Windows.Threading.DispatcherPriority.Loaded);
+      }), System.Windows.Threading.DispatcherPriority.Render);
     }
 
     /// <summary>
-    /// Future Cap–style L-corner: vertical rail on one crop edge + chrome strip
-    /// anchored to the same corner (default bottom-left), not centered on the crop.
-    /// Clamp to the crop's monitor so the strip cannot jump screens.
+    /// L-corner HUD: rail on one crop edge + chrome glued to the same corner
+    /// (default bottom-left). Never center on the crop — that looks like the strip
+    /// “grows from the middle”. Positions via Canvas so ElementHost/Grid cannot
+    /// re-interpret Margin as a centered offset.
     /// </summary>
     private void PositionHudNearSelection()
     {
@@ -674,19 +727,11 @@ namespace Bcfier.Annotate.Ui
       const double gap = 6;
       const double edge = 8;
 
-      // Prefer the visible crop frame so HUD stays glued to what the user sees.
+      // _selDip is source of truth (including live crop-resize preview).
       double cropX = _selDip.X;
       double cropY = _selDip.Y;
       double cropW = Math.Max(1, _selDip.Width);
       double cropH = Math.Max(1, _selDip.Height);
-      if (CanvasFrame.Visibility == Visibility.Visible
-          && CanvasFrame.Width > 1 && CanvasFrame.Height > 1)
-      {
-        cropX = CanvasFrame.Margin.Left;
-        cropY = CanvasFrame.Margin.Top;
-        cropW = CanvasFrame.Width;
-        cropH = CanvasFrame.Height;
-      }
 
       Rect mon = GetMonitorDipBoundsForPoint(cropX + cropW * 0.5, cropY + cropH * 0.5);
       double monLeft = mon.X;
@@ -696,11 +741,16 @@ namespace Bcfier.Annotate.Ui
       double monW = Math.Max(64, mon.Width);
       double monH = Math.Max(64, mon.Height);
 
-      ToolRailHost.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
-      ToolRailHost.VerticalAlignment = VerticalAlignment.Top;
-      ChromeHost.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
-      ChromeHost.VerticalAlignment = VerticalAlignment.Top;
-      ChromeHost.Width = double.NaN;
+      // Clear Grid-era sizing so measure reflects content, then pin explicit size on Canvas.
+      ToolRailHost.ClearValue(FrameworkElement.WidthProperty);
+      ToolRailHost.ClearValue(FrameworkElement.HeightProperty);
+      ToolRailHost.ClearValue(FrameworkElement.MaxHeightProperty);
+      ToolRailHost.ClearValue(FrameworkElement.MarginProperty);
+      ChromeHost.ClearValue(FrameworkElement.WidthProperty);
+      ChromeHost.ClearValue(FrameworkElement.HeightProperty);
+      ChromeHost.ClearValue(FrameworkElement.MaxWidthProperty);
+      ChromeHost.ClearValue(FrameworkElement.MarginProperty);
+      ChromeStrip.ClearValue(FrameworkElement.MaxWidthProperty);
 
       ToolRailHost.Measure(new Size(72, Math.Max(72, monH)));
       double rw = Clamp(ToolRailHost.DesiredSize.Width, 44, 72);
@@ -708,10 +758,8 @@ namespace Bcfier.Annotate.Ui
 
       double availChromeW = Math.Max(200, monW - edge * 2);
 
-      // Natural content width (do not force full-screen MaxWidth — WrapPanel would report that).
-      ChromeHost.ClearValue(FrameworkElement.MaxWidthProperty);
-      ChromeStrip.ClearValue(FrameworkElement.MaxWidthProperty);
-      ChromeHost.Measure(new Size(double.PositiveInfinity, 64));
+      // Natural one-row width (infinite constraint). Cap to monitor, then remeasure if wrap needed.
+      ChromeHost.Measure(new Size(double.PositiveInfinity, 80));
       double naturalW = Math.Max(200, ChromeHost.DesiredSize.Width);
       double naturalH = Math.Max(40, ChromeHost.DesiredSize.Height);
 
@@ -719,8 +767,6 @@ namespace Bcfier.Annotate.Ui
       double ch;
       if (naturalW <= availChromeW)
       {
-        ChromeHost.MaxWidth = naturalW + 2;
-        ChromeStrip.MaxWidth = naturalW + 2;
         cw = naturalW;
         ch = naturalH;
       }
@@ -733,21 +779,24 @@ namespace Bcfier.Annotate.Ui
         ch = Clamp(ChromeHost.DesiredSize.Height, 40, Math.Min(160, monH * 0.4));
       }
 
-      // Prefer left corner; flip to right only when left-align would leave the monitor.
-      bool leftFits = cropX + cw <= monRight - edge;
-      bool rightFits = cropX + cropW - cw >= monLeft + edge;
-      bool anchorLeft = leftFits || !rightFits;
+      // Rail side from space outside the crop (not from chrome width — that flipped the L
+      // and made a wide strip look screen-centered).
+      bool railLeft = cropX - rw - gap >= monLeft + edge
+                      || cropX + cropW + gap + rw > monRight - edge;
+      bool anchorLeft = railLeft;
 
-      // Rail outside the crop on the same side as the chrome corner (never inside the crop).
       double railX = anchorLeft
         ? cropX - rw - gap
         : cropX + cropW + gap;
       railX = Clamp(railX, monLeft + edge, Math.Max(monLeft + edge, monRight - rw - edge));
 
-      // Chrome: left- or right-align to crop edge (grows away from the corner, not from center).
-      double chromeX = anchorLeft
-        ? cropX
-        : cropX + cropW - cw;
+      // Chrome grows from the L corner along the crop edge — never from crop center.
+      // If it does not fit, slide along the monitor; keep the corner attachment when possible.
+      double chromeX = anchorLeft ? cropX : cropX + cropW - cw;
+      if (anchorLeft)
+        chromeX = Math.Max(chromeX, railX + rw + gap);
+      else
+        chromeX = Math.Min(chromeX, railX - gap - cw);
       chromeX = Clamp(chromeX, monLeft + edge, Math.Max(monLeft + edge, monRight - cw - edge));
 
       bool placeBelow = cropY + cropH + gap + ch <= monBottom - edge;
@@ -758,13 +807,6 @@ namespace Bcfier.Annotate.Ui
         chromeY = monTop + edge;
       if (chromeY + ch > monBottom - edge)
         chromeY = Math.Max(monTop + edge, monBottom - ch - edge);
-
-      // Keep chrome clear of the rail horizontally (L-joint, no underlap).
-      if (anchorLeft)
-        chromeX = Math.Max(chromeX, railX + rw + gap);
-      else
-        chromeX = Math.Min(chromeX, railX - gap - cw);
-      chromeX = Clamp(chromeX, monLeft + edge, Math.Max(monLeft + edge, monRight - cw - edge));
 
       // Rail top glued to crop; height must stop before chrome so the strips never intersect.
       const double minRailH = 44;
@@ -777,7 +819,6 @@ namespace Bcfier.Annotate.Ui
         maxRailH = Math.Min(maxRailH, Math.Max(minRailH, chromeY - gap - railY));
       else
       {
-        // Chrome above crop: keep rail below the chrome strip.
         double minTop = chromeY + ch + gap;
         if (railY < minTop)
           railY = minTop;
@@ -788,17 +829,23 @@ namespace Bcfier.Annotate.Ui
       if (railY + rh > monBottom - edge)
         railY = Math.Max(monTop + edge, monBottom - rh - edge);
 
-      // Final separation pass — never allow the two HUD rects to intersect.
       SeparateHudRects(
         ref railX, ref railY, ref rw, ref rh,
         ref chromeX, ref chromeY, cw, ch,
         anchorLeft, placeBelow, gap, minRailH,
         monLeft, monTop, monRight, monBottom, edge);
 
-      ToolRailHost.MaxHeight = rh;
+      ToolRailHost.Width = rw;
       ToolRailHost.Height = rh;
-      ToolRailHost.Margin = new Thickness(railX, railY, 0, 0);
-      ChromeHost.Margin = new Thickness(chromeX, chromeY, 0, 0);
+      ToolRailHost.MaxHeight = rh;
+      ChromeHost.Width = cw;
+      ChromeHost.Height = ch;
+      ChromeHost.MaxWidth = cw;
+
+      Canvas.SetLeft(ToolRailHost, railX);
+      Canvas.SetTop(ToolRailHost, railY);
+      Canvas.SetLeft(ChromeHost, chromeX);
+      Canvas.SetTop(ChromeHost, chromeY);
     }
 
     /// <summary>
@@ -908,13 +955,181 @@ namespace Bcfier.Annotate.Ui
 
     private void PlaceSelRect(Rect r)
     {
-      SelRect.Width = r.Width;
-      SelRect.Height = r.Height;
-      SelRect.Margin = new Thickness(r.X, r.Y, 0, 0);
-      SelRect.HorizontalAlignment = HorizontalAlignment.Left;
-      SelRect.VerticalAlignment = VerticalAlignment.Top;
+      Canvas.SetLeft(SelRect, r.X);
+      Canvas.SetTop(SelRect, r.Y);
+      SelRect.Width = Math.Max(0, r.Width);
+      SelRect.Height = Math.Max(0, r.Height);
     }
 
+    private void PositionCropHandles()
+    {
+      if (CropHandleLayer.Visibility != Visibility.Visible || _skipSelect)
+        return;
+
+      double x = _selDip.X;
+      double y = _selDip.Y;
+      double w = _selDip.Width;
+      double h = _selDip.Height;
+      double hs = CropHandleSize;
+      Point[] centers =
+      {
+        new Point(x, y),
+        new Point(x + w, y),
+        new Point(x + w, y + h),
+        new Point(x, y + h),
+        new Point(x + w * 0.5, y),
+        new Point(x + w, y + h * 0.5),
+        new Point(x + w * 0.5, y + h),
+        new Point(x, y + h * 0.5)
+      };
+      for (int i = 0; i < 8; i++)
+      {
+        Canvas.SetLeft(_cropHandles[i], centers[i].X - hs * 0.5);
+        Canvas.SetTop(_cropHandles[i], centers[i].Y - hs * 0.5);
+      }
+    }
+
+    private void CropHandle_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+      if (_phase != Phase.Annotating || _skipSelect || _doc == null)
+        return;
+      if (!(sender is Border handle) || !(handle.Tag is int index))
+        return;
+
+      CommitTextEdit();
+      _cropHandleIndex = index;
+      _cropResizing = true;
+      _cropResizeStart = _selDip;
+      _cropResizeStartPx = _selPx;
+      handle.CaptureMouse();
+      e.Handled = true;
+    }
+
+    private void CropHandle_MouseMove(object sender, MouseEventArgs e)
+    {
+      if (!_cropResizing || _cropHandleIndex < 0 || e.LeftButton != MouseButtonState.Pressed)
+        return;
+
+      Point p = e.GetPosition(RootGrid);
+      Rect next = ResizeRectByHandle(_cropResizeStart, _cropHandleIndex, p);
+      next = ClampRectToRoot(next);
+      if (next.Width < CropMinDip || next.Height < CropMinDip)
+        return;
+
+      _selDip = next;
+      // Preview only: keep CanvasFrame/doc until mouse-up so annotations do not stretch.
+      SelRect.Visibility = Visibility.Visible;
+      PlaceSelRect(_selDip);
+      UpdateDim(_selDip);
+      PositionCropHandles();
+      ScheduleHudPosition();
+      e.Handled = true;
+    }
+
+    private void CropHandle_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+      if (!_cropResizing)
+        return;
+
+      if (sender is Border handle)
+        handle.ReleaseMouseCapture();
+
+      FinishCropResizeDrag();
+      e.Handled = true;
+    }
+
+    private void CropHandle_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+      if (_cropResizing)
+        FinishCropResizeDrag();
+    }
+
+    private void FinishCropResizeDrag()
+    {
+      if (!_cropResizing)
+        return;
+      _cropResizing = false;
+      _cropHandleIndex = -1;
+      SelRect.Visibility = Visibility.Collapsed;
+      CommitRegionResize();
+    }
+
+    private static Rect ResizeRectByHandle(Rect start, int handleIndex, Point p)
+    {
+      double left = start.Left;
+      double top = start.Top;
+      double right = start.Right;
+      double bottom = start.Bottom;
+      switch (handleIndex)
+      {
+        case 0: left = p.X; top = p.Y; break;
+        case 1: right = p.X; top = p.Y; break;
+        case 2: right = p.X; bottom = p.Y; break;
+        case 3: left = p.X; bottom = p.Y; break;
+        case 4: top = p.Y; break;
+        case 5: right = p.X; break;
+        case 6: bottom = p.Y; break;
+        case 7: left = p.X; break;
+      }
+      return new Rect(
+        new Point(Math.Min(left, right), Math.Min(top, bottom)),
+        new Point(Math.Max(left, right), Math.Max(top, bottom)));
+    }
+
+    private Rect ClampRectToRoot(Rect r)
+    {
+      double rootW = Math.Max(1, RootGrid.ActualWidth);
+      double rootH = Math.Max(1, RootGrid.ActualHeight);
+      double x = Clamp(r.X, 0, rootW - CropMinDip);
+      double y = Clamp(r.Y, 0, rootH - CropMinDip);
+      double w = Clamp(r.Width, CropMinDip, rootW - x);
+      double h = Clamp(r.Height, CropMinDip, rootH - y);
+      return new Rect(x, y, w, h);
+    }
+
+    private void ApplySelectionFrameLive()
+    {
+      CanvasFrame.Width = Math.Max(1, _selDip.Width);
+      CanvasFrame.Height = Math.Max(1, _selDip.Height);
+      CanvasFrame.Margin = new Thickness(_selDip.X, _selDip.Y, 0, 0);
+      UpdateDim(_selDip);
+      PositionCropHandles();
+      ScheduleHudPosition();
+    }
+
+    private void CommitRegionResize()
+    {
+      if (_doc == null || _freeze == null || _skipSelect)
+        return;
+
+      Int32Rect newPx = DipToPixels(_selDip);
+      if (newPx.IsEmpty || newPx.Width < 1 || newPx.Height < 1)
+        return;
+
+      if (newPx.X == _cropResizeStartPx.X
+          && newPx.Y == _cropResizeStartPx.Y
+          && newPx.Width == _cropResizeStartPx.Width
+          && newPx.Height == _cropResizeStartPx.Height)
+      {
+        _selPx = newPx;
+        ApplySelectionFrameLive();
+        return;
+      }
+
+      // Doc-space shift so annotations stay on the same freeze pixels.
+      double shiftX = _cropResizeStartPx.X - newPx.X;
+      double shiftY = _cropResizeStartPx.Y - newPx.Y;
+      BitmapSource cropped = CropFreeze(newPx);
+      _doc.RebaseCrop(cropped, shiftX, shiftY);
+      _selPx = newPx;
+      ApplySelectionFrameLive();
+      CanvasHost.InvalidateVisual();
+    }
+
+    /// <summary>
+    /// Dim outside the selection with four rectangles. Avoids CombinedGeometry.Exclude
+    /// which re-tessellates the full virtual desktop on every mouse move (visible lag).
+    /// </summary>
     private void UpdateDim(Rect hole)
     {
       double w = RootGrid.ActualWidth;
@@ -924,16 +1139,46 @@ namespace Bcfier.Annotate.Ui
         w = SystemParameters.VirtualScreenWidth;
         h = SystemParameters.VirtualScreenHeight;
       }
-      var outer = new RectangleGeometry(new Rect(0, 0, w, h));
-      Geometry geo = outer;
-      if (hole.Width > 0 && hole.Height > 0)
+
+      if (hole.Width <= 0 || hole.Height <= 0)
       {
-        geo = new CombinedGeometry(
-          GeometryCombineMode.Exclude,
-          outer,
-          new RectangleGeometry(hole));
+        PlaceDimRect(DimTop, 0, 0, w, h);
+        DimLeft.Visibility = Visibility.Collapsed;
+        DimRight.Visibility = Visibility.Collapsed;
+        DimBottom.Visibility = Visibility.Collapsed;
+        return;
       }
-      DimPath.Data = geo;
+
+      DimLeft.Visibility = Visibility.Visible;
+      DimRight.Visibility = Visibility.Visible;
+      DimBottom.Visibility = Visibility.Visible;
+
+      double topH = Math.Max(0, hole.Y);
+      double bottomY = hole.Y + hole.Height;
+      double bottomH = Math.Max(0, h - bottomY);
+      double leftW = Math.Max(0, hole.X);
+      double rightX = hole.X + hole.Width;
+      double rightW = Math.Max(0, w - rightX);
+      double midH = Math.Max(0, hole.Height);
+
+      PlaceDimRect(DimTop, 0, 0, w, topH);
+      PlaceDimRect(DimLeft, 0, hole.Y, leftW, midH);
+      PlaceDimRect(DimRight, rightX, hole.Y, rightW, midH);
+      PlaceDimRect(DimBottom, 0, bottomY, w, bottomH);
+    }
+
+    private static void PlaceDimRect(System.Windows.Shapes.Rectangle rect, double x, double y, double w, double h)
+    {
+      if (w <= 0 || h <= 0)
+      {
+        rect.Visibility = Visibility.Collapsed;
+        return;
+      }
+      rect.Visibility = Visibility.Visible;
+      Canvas.SetLeft(rect, x);
+      Canvas.SetTop(rect, y);
+      rect.Width = w;
+      rect.Height = h;
     }
 
     private Int32Rect DipToPixels(Rect dip)
@@ -1575,6 +1820,7 @@ namespace Bcfier.Annotate.Ui
       if (_phase == Phase.Annotating)
       {
         UpdateDim(_selDip);
+        PositionCropHandles();
         PositionHudNearSelection();
       }
       else
