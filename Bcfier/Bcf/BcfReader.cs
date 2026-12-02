@@ -36,6 +36,7 @@ namespace Bcfier.Bcf
         public static BcfFile Open(string bcfArchivePath)
         {
             var bcffile = new BcfFile();
+            string localCopyPath = null;
             try
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -46,22 +47,23 @@ namespace Bcfier.Bcf
                 bcffile.Filename = Path.GetFileNameWithoutExtension(bcfArchivePath);
                 bcffile.Fullname = bcfArchivePath;
 
-                ReportStage("Открытие BCF-архива...");
+                ReportStage("Подготовка BCF...");
                 LogTiming(sw, "start");
-                using (ZipArchive archive = ZipFile.OpenRead(bcfArchivePath))
-                {
-                    ReportStage("Распаковка BCF-архива...");
-                    archive.ExtractToDirectory(bcffile.TempPath);
-                }
+                EnsureCleanDirectory(bcffile.TempPath);
+
+                // Копия в %TEMP%: OpenRead по OneDrive/Downloads иногда блокируется насовсем,
+                // а прогресс так и остаётся на «Чтение BCF-архива…».
+                localCopyPath = CopyArchiveToLocalTemp(bcfArchivePath);
+                ReportStage("Распаковка BCF-архива...");
+                ExtractArchive(localCopyPath, bcffile.TempPath);
                 LogTiming(sw, "extract");
 
                 ReportStage("Чтение версии BCF...");
                 BcfFormatVersion formatVersion = BcfVersionReader.ReadFromExtractedFolder(bcffile.TempPath);
                 LogTiming(sw, "version");
-                ReportStage("Чтение расширений BCF...");
-                ExtensionsWriter.ApplyToGlobals(bcffile.TempPath);
-                Bcfier.Data.TagColorsXmlStore.ApplyToGlobals(bcffile.TempPath);
-                LogTiming(sw, "extensions");
+                // extensions/tag-colors → Globals только на UI (см. ApplyGlobalsFromTemp).
+                // С фона это могло подвешивать Revit при открытии.
+                LogTiming(sw, "extensions-deferred");
 
                 string projectFile = Path.Combine(bcffile.TempPath, "project.bcfp");
                 if (File.Exists(projectFile))
@@ -128,9 +130,12 @@ namespace Bcfier.Bcf
                 }
                 LogTiming(sw, "done");
 
+                ReportStage("Чтение Documents...");
                 LoadCustomFields(bcffile);
                 Bcfier.ReportTable.ReportTableXmlStore.LoadInto(bcffile);
+                LogTiming(sw, "documents");
 
+                ReportStage("BCF прочитан");
                 return bcffile;
             }
             catch (Exception ex)
@@ -139,6 +144,104 @@ namespace Bcfier.Bcf
                     "Не удалось открыть " + Path.GetFileName(bcfArchivePath) + ": " +
                     (ex.InnerException?.Message ?? ex.Message),
                     ex);
+            }
+            finally
+            {
+                TryDeleteFile(localCopyPath);
+            }
+        }
+
+        /// <summary>
+        /// Накладывает extensions.xml / tag-colors.xml на Globals. Вызывать на UI-потоке
+        /// после фонового <see cref="Open"/>.
+        /// </summary>
+        public static void ApplyGlobalsFromTemp(BcfFile bcffile)
+        {
+            if (bcffile == null || string.IsNullOrWhiteSpace(bcffile.TempPath))
+                return;
+            if (!Directory.Exists(bcffile.TempPath))
+                return;
+
+            try
+            {
+                ExtensionsWriter.ApplyToGlobals(bcffile.TempPath);
+                Bcfier.Data.TagColorsXmlStore.ApplyToGlobals(bcffile.TempPath);
+            }
+            catch
+            {
+                // списки UI не должны ронять уже открытый файл
+            }
+        }
+
+        private static string CopyArchiveToLocalTemp(string bcfArchivePath)
+        {
+            string root = Path.Combine(Path.GetTempPath(), "BCFier");
+            Directory.CreateDirectory(root);
+            string ext = Path.GetExtension(bcfArchivePath);
+            if (string.IsNullOrWhiteSpace(ext))
+                ext = ".bcf";
+            string dest = Path.Combine(root, "open-" + Guid.NewGuid().ToString("N") + ext);
+
+            // FileShare.ReadWrite: не ждать эксклюзивной блокировки облачного клиента.
+            using (var source = new FileStream(
+                     bcfArchivePath,
+                     FileMode.Open,
+                     FileAccess.Read,
+                     FileShare.ReadWrite | FileShare.Delete))
+            using (var target = new FileStream(
+                     dest,
+                     FileMode.Create,
+                     FileAccess.Write,
+                     FileShare.None))
+            {
+                source.CopyTo(target);
+            }
+
+            return dest;
+        }
+
+        private static void ExtractArchive(string archivePath, string destinationDirectory)
+        {
+            using (var stream = new FileStream(
+                     archivePath,
+                     FileMode.Open,
+                     FileAccess.Read,
+                     FileShare.ReadWrite | FileShare.Delete))
+            using (var archive = new ZipArchive(stream, ZipArchiveMode.Read))
+            {
+                archive.ExtractToDirectory(destinationDirectory);
+            }
+        }
+
+        private static void EnsureCleanDirectory(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                return;
+            try
+            {
+                if (Directory.Exists(path))
+                    Directory.Delete(path, recursive: true);
+            }
+            catch
+            {
+                // если каталог занят — ExtractToDirectory сам сообщит об ошибке
+            }
+
+            Directory.CreateDirectory(path);
+        }
+
+        private static void TryDeleteFile(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                return;
+            try
+            {
+                if (File.Exists(path))
+                    File.Delete(path);
+            }
+            catch
+            {
+                // временная копия подчистится ОС/следующими запусками
             }
         }
 

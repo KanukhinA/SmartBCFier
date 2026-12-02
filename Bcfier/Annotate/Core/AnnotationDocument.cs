@@ -13,6 +13,10 @@ namespace Bcfier.Annotate.Core
     private readonly Stack<List<Annotation>> _redo = new Stack<List<Annotation>>();
     private int _nextNumber = 1;
 
+    private RenderTargetBitmap _previewLayer;
+    private bool _previewLayerDirty = true;
+    private Annotation _previewLayerSkip;
+
     public AnnotationDocument(BitmapSource baseImage)
     {
       BaseImage = baseImage ?? throw new ArgumentNullException(nameof(baseImage));
@@ -41,6 +45,7 @@ namespace Bcfier.Annotate.Core
       BaseImage = newBase;
       _undo.Clear();
       _redo.Clear();
+      InvalidatePreviewLayer();
 
       if (Math.Abs(shiftX) > 0.01 || Math.Abs(shiftY) > 0.01)
       {
@@ -106,6 +111,18 @@ namespace Bcfier.Annotate.Core
 
     public void EndMutate() => RaiseChanged();
 
+    /// <summary>
+    /// Exclude an annotation from the cached committed layer (live move / inline text edit).
+    /// Rebuilds the layer once when the exclude target changes.
+    /// </summary>
+    public void SetPreviewExclude(Annotation exclude)
+    {
+      if (ReferenceEquals(_previewLayerSkip, exclude))
+        return;
+      _previewLayerSkip = exclude;
+      InvalidatePreviewLayer();
+    }
+
     public Annotation HitTest(Point docPoint, double pad = 6)
     {
       for (int i = _annotations.Count - 1; i >= 0; i--)
@@ -162,7 +179,7 @@ namespace Bcfier.Annotate.Core
       {
         dc.DrawImage(BaseImage, new Rect(0, 0, w, h));
         foreach (Annotation a in _annotations)
-          a.Render(dc, BaseImage);
+          a.Render(dc, BaseImage, highQuality: true);
       }
 
       var rtb = new RenderTargetBitmap(w, h, dpi, dpi, PixelFormats.Pbgra32);
@@ -171,16 +188,61 @@ namespace Bcfier.Annotate.Core
       return rtb;
     }
 
-    public void RenderPreview(DrawingContext dc, Annotation draft, Annotation skip = null)
+    /// <summary>
+    /// Preview paint: cached base+committed layer, then optional live exclude, then draft.
+    /// Draft uses low-quality path (cheap blur placeholder). Flatten stays full quality.
+    /// </summary>
+    public void RenderPreview(DrawingContext dc, Annotation draft, Annotation skip = null, bool redrawSkip = false)
     {
-      dc.DrawImage(BaseImage, new Rect(0, 0, BaseImage.PixelWidth, BaseImage.PixelHeight));
-      foreach (Annotation a in _annotations)
+      // Keep exclude in sync with caller (text edit / live move).
+      if (!ReferenceEquals(_previewLayerSkip, skip))
       {
-        if (skip != null && ReferenceEquals(a, skip))
-          continue;
-        a.Render(dc, BaseImage);
+        _previewLayerSkip = skip;
+        InvalidatePreviewLayer();
       }
-      draft?.Render(dc, BaseImage);
+
+      EnsurePreviewLayer();
+      int w = BaseImage.PixelWidth;
+      int h = BaseImage.PixelHeight;
+      dc.DrawImage(_previewLayer, new Rect(0, 0, w, h));
+
+      if (redrawSkip && skip != null)
+        skip.Render(dc, BaseImage, highQuality: true);
+
+      draft?.Render(dc, BaseImage, highQuality: false);
+    }
+
+    private void EnsurePreviewLayer()
+    {
+      if (!_previewLayerDirty && _previewLayer != null)
+        return;
+
+      int w = BaseImage.PixelWidth;
+      int h = BaseImage.PixelHeight;
+      const double dpi = 96;
+      var dv = new DrawingVisual();
+      using (DrawingContext dc = dv.RenderOpen())
+      {
+        dc.DrawImage(BaseImage, new Rect(0, 0, w, h));
+        foreach (Annotation a in _annotations)
+        {
+          if (_previewLayerSkip != null && ReferenceEquals(a, _previewLayerSkip))
+            continue;
+          a.Render(dc, BaseImage, highQuality: true);
+        }
+      }
+
+      var rtb = new RenderTargetBitmap(w, h, dpi, dpi, PixelFormats.Pbgra32);
+      rtb.Render(dv);
+      rtb.Freeze();
+      _previewLayer = rtb;
+      _previewLayerDirty = false;
+    }
+
+    private void InvalidatePreviewLayer()
+    {
+      _previewLayerDirty = true;
+      _previewLayer = null;
     }
 
     private void Restore(List<Annotation> snap)
@@ -217,6 +279,10 @@ namespace Bcfier.Annotate.Core
       return snap;
     }
 
-    private void RaiseChanged() => Changed?.Invoke();
+    private void RaiseChanged()
+    {
+      InvalidatePreviewLayer();
+      Changed?.Invoke();
+    }
   }
 }

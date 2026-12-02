@@ -29,8 +29,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Assets\SmartBcfier16.png" LogicalName="Bcfier.Revit.Standalone.Assets.SmartBcfier16.png" />
-    <EmbeddedResource Include="Assets\SmartBcfier32.png" LogicalName="Bcfier.Revit.Standalone.Assets.SmartBcfier32.png" />
+    <EmbeddedResource Include="..\Bcfier\Assets\SmartBcfier16.png" Link="Assets\SmartBcfier16.png" LogicalName="Bcfier.Revit.Standalone.Assets.SmartBcfier16.png" />
+    <EmbeddedResource Include="..\Bcfier\Assets\SmartBcfier32.png" Link="Assets\SmartBcfier32.png" LogicalName="Bcfier.Revit.Standalone.Assets.SmartBcfier32.png" />
+    <EmbeddedResource Include="..\Bcfier\Assets\QuickBcf16.png" Link="Assets\QuickBcf16.png" LogicalName="Bcfier.Revit.Standalone.Assets.QuickBcf16.png" />
+    <EmbeddedResource Include="..\Bcfier\Assets\QuickBcf32.png" Link="Assets\QuickBcf32.png" LogicalName="Bcfier.Revit.Standalone.Assets.QuickBcf32.png" />
   </ItemGroup>
 
   <!--

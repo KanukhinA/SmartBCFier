@@ -3,6 +3,7 @@
     [string[]]$Configurations = @("R2022", "R2025"),
 
     [switch]$SkipInstaller,
+    [switch]$SkipPackage,
     [switch]$IncludeWin
 )
 
@@ -10,10 +11,12 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $packageScript = Join-Path $PSScriptRoot "Package-Standalone.ps1"
 
-foreach ($cfg in $Configurations) {
-    Write-Host "=== Packaging $cfg ==="
-    & $packageScript -Configuration $cfg
-    if ($LASTEXITCODE -ne 0) { throw "Package failed for $cfg" }
+if (-not $SkipPackage) {
+    foreach ($cfg in $Configurations) {
+        Write-Host "=== Packaging $cfg ==="
+        & $packageScript -Configuration $cfg
+        if ($LASTEXITCODE -ne 0) { throw "Package failed for $cfg" }
+    }
 }
 
 $version = "1.0.0"

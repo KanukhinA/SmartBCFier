@@ -33,9 +33,6 @@
       BorderBrush="{StaticResource HudBrush.GlassBorder}"
       BorderThickness="1"
       CornerRadius="{StaticResource HudRadius}">
-      <Border.Effect>
-        <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.25" Color="#7A8496" />
-      </Border.Effect>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <!-- Icons assigned in code from Sitch ToolIcons.cs — see SitchToolIcons -->
         <ToggleButton x:Name="ToolArrow" Style="{StaticResource HudToolButton}" ToolTip="Arrow" Click="Tool_Click" Tag="Arrow" IsChecked="True" />
@@ -124,9 +121,6 @@
               CornerRadius="12"
               Padding="6"
               MinWidth="260">
-              <Border.Effect>
-                <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.22" Color="#7A8496" />
-              </Border.Effect>
               <StackPanel>
                 <Button x:Name="SaveCurrentBtn" Style="{StaticResource HudFlyoutItem}" Click="SaveCurrent_Click" Visibility="Collapsed">
                   <TextBlock x:Name="SaveCurrentText" TextWrapping="Wrap" />

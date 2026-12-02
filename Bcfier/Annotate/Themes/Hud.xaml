@@ -89,12 +89,19 @@
             BorderBrush="{StaticResource HudBrush.GlassBorder}"
             BorderThickness="1"
             CornerRadius="20"
-            Padding="8">
+            Padding="8"
+            Opacity="{TemplateBinding Opacity}">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="#22005E96" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter Property="Foreground" Value="{StaticResource SpBrush.Muted}" />
+              <Setter Property="Opacity" Value="0.45" />
+              <Setter Property="Cursor" Value="Arrow" />
+              <Setter TargetName="Bd" Property="Background" Value="#B3FFFFFF" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -303,9 +310,6 @@
                 BorderThickness="1"
                 CornerRadius="10"
                 Padding="4">
-                <Border.Effect>
-                  <DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.22" Color="#7A8496" />
-                </Border.Effect>
                 <ScrollViewer CanContentScroll="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                   <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
                 </ScrollViewer>

@@ -5,6 +5,29 @@ All notable changes to Smart BCFier are documented here.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: `Major.Minor.Patch` (patch releases for day-to-day fixes and improvements).
 
+## [1.0.26] — 2026-12-02
+
+### Added
+
+- Quick BCF ribbon icons as PNG assets (`QuickBcf16.png` / `QuickBcf32.png`).
+- Rainbow color-wheel control in the Quick BCF toolbar (opens the system color dialog).
+
+### Changed
+
+- Quick BCF capture freezes only the monitor under the cursor; other screens stay usable.
+- Annotate preview caches the committed layer and uses a cheaper draft path while drawing.
+- Opening a BCF copies the archive to a local temp folder first (avoids hangs on OneDrive / Downloads locks).
+- Tag colors / extensions from the file are applied on the UI thread after a background open.
+
+### Removed
+
+- Runtime `DrawingVisual` ribbon icon for Quick BCF.
+- Duplicate / unused icon assets (`BCFierIcon*`, `BCF.ico`, leftover project copies); Standalone embeds PNGs linked from `Bcfier/Assets`.
+
+### Build
+
+- `build/Build-Installer.ps1` accepts `-SkipPackage` to compile Setup from existing `dist\` folders.
+
 ## [1.0.25] — 2026-12-01
 
 ### Added
@@ -33,5 +56,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: `Ma
 
 - First public release of Smart BCFier (Revit 2022 / 2023 / 2025 / 2026 add-in, Windows Viewer, Setup installer).
 
-[1.0.25]: https://github.com/KanukhinA/SmartBcfier/releases
+[1.0.26]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.26.0
+[1.0.25]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.25.0
 [1.0.24]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.24.0

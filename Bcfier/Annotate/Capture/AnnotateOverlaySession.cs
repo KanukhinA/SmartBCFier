@@ -8,8 +8,9 @@ using Bcfier.Annotate.Ui;
 namespace Bcfier.Annotate.Capture
 {
   /// <summary>
-  /// Future Cap–style flow: one pixel-accurate WinForms freeze overlay;
-  /// after region select the Sitch toolbar appears on the same overlay (no second window).
+  /// Future Cap–style flow: one pixel-accurate WinForms freeze overlay on a single monitor
+  /// (under cursor for Quick BCF). Other monitors stay uncovered and usable by other apps.
+  /// After region select the Sitch toolbar appears on the same overlay (no second window).
   /// </summary>
   public static class AnnotateOverlaySession
   {
@@ -39,14 +40,17 @@ namespace Bcfier.Annotate.Capture
       IntPtr owner = ModalUiGuard.ResolveOwnerHwnd(ownerHwnd);
       using (ModalUiGuard.Scope(owner))
       {
-        BitmapSource freeze = existingImage ?? ScreenFreezer.CaptureVirtualScreen();
-        if (freeze == null)
-          return AnnotateOverlayResult.Cancelled();
-
-        // Annotate-existing: one monitor (owner window). Quick BCF select: full virtual desktop.
+        // One monitor only: dim/capture that screen; other monitors stay free for other apps.
+        // Quick BCF: monitor under cursor. Annotate-existing: owner window's monitor.
         Rectangle overlayBounds = skipSelect
           ? GetOwnerMonitorBounds(owner)
-          : ToRectangle(NativeScreen.GetVirtualScreenBounds());
+          : GetCursorMonitorBounds();
+
+        BitmapSource freeze = existingImage
+          ?? ScreenFreezer.CaptureRegion(
+            overlayBounds.X, overlayBounds.Y, overlayBounds.Width, overlayBounds.Height);
+        if (freeze == null)
+          return AnnotateOverlayResult.Cancelled();
 
         using (var form = new OverlayHostForm(overlayBounds))
         {
@@ -76,6 +80,19 @@ namespace Bcfier.Annotate.Capture
           return new AnnotateOverlayResult(root.Destination, root.ResultImage, root.SuggestedName);
         }
       }
+    }
+
+    private static Rectangle GetCursorMonitorBounds()
+    {
+      try
+      {
+        Screen screen = Screen.FromPoint(Cursor.Position);
+        if (screen != null)
+          return screen.Bounds;
+      }
+      catch { /* fall through */ }
+
+      return GetOwnerMonitorBounds(IntPtr.Zero);
     }
 
     private static Rectangle GetOwnerMonitorBounds(IntPtr owner)

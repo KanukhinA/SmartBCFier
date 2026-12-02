@@ -47,7 +47,4 @@
     <None Remove="Properties\AssemblyInfo.cs" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Resource Include="Assets\icon.ico" />
-  </ItemGroup>
 </Project>

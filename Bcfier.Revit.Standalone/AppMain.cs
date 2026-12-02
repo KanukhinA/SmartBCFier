@@ -62,8 +62,8 @@ namespace Bcfier.Revit.Standalone
                     revitDll,
                     "Bcfier.Revit.Entry.CmdQuickBcf");
                 quickData.ToolTip = Loc.QuickBcfRibbonTooltip;
-                quickData.Image = Bcfier.Revit.Entry.RibbonIcons.QuickBcf(16);
-                quickData.LargeImage = Bcfier.Revit.Entry.RibbonIcons.QuickBcf(32);
+                quickData.Image = LoadPng("Bcfier.Revit.Standalone.Assets.QuickBcf16.png");
+                quickData.LargeImage = LoadPng("Bcfier.Revit.Standalone.Assets.QuickBcf32.png");
 
                 panel.AddItem(mainData);
                 panel.AddItem(quickData);

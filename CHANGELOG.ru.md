@@ -5,6 +5,29 @@
 
 Формат близкий к [Keep a Changelog](https://keepachangelog.com/). Версии: `Major.Minor.Patch` (patch — обычные правки и улучшения).
 
+## [1.0.26] — 2026-12-02
+
+### Добавлено
+
+- Иконки Quick BCF на ленте как PNG (`QuickBcf16.png` / `QuickBcf32.png`).
+- Кнопка-радуга в панели Quick BCF (открывает системный диалог цвета).
+
+### Изменено
+
+- Захват Quick BCF замораживает только монитор под курсором; остальные экраны остаются доступны.
+- Превью аннотаций кэширует зафиксированный слой и рисует черновик по более лёгкому пути.
+- Перед открытием BCF архив копируется во временную локальную папку (меньше зависаний на OneDrive / Downloads).
+- Цвета меток и расширения из файла применяются на UI-потоке после фонового открытия.
+
+### Удалено
+
+- Рисование иконки Quick BCF через `DrawingVisual` при старте.
+- Дубли и неиспользуемые иконки (`BCFierIcon*`, `BCF.ico`, лишние копии по проектам); Standalone берёт PNG ссылкой из `Bcfier/Assets`.
+
+### Сборка
+
+- У `build/Build-Installer.ps1` есть `-SkipPackage`: Setup из уже готовых папок `dist\`.
+
 ## [1.0.25] — 2026-12-01
 
 ### Добавлено
@@ -33,5 +56,6 @@
 
 - Первый публичный релиз Smart BCFier (add-in Revit 2022 / 2023 / 2025 / 2026, Windows Viewer, установщик Setup).
 
-[1.0.25]: https://github.com/KanukhinA/SmartBcfier/releases
+[1.0.26]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.26.0
+[1.0.25]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.25.0
 [1.0.24]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.24.0

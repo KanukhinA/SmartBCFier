@@ -232,6 +232,9 @@ namespace Bcfier.Bcf
             if (newbcf == null)
                 return;
 
+            // extensions/tag-colors трогают Globals — только с UI после фонового Open.
+            BcfReader.ApplyGlobalsFromTemp(newbcf);
+
             BcfFiles.Add(newbcf);
             SelectedReportIndex = BcfFiles.Count - 1;
             if (newbcf.Issues.Any())

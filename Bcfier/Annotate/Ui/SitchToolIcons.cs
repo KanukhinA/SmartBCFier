@@ -1,3 +1,4 @@
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -80,6 +81,83 @@ namespace Bcfier.Annotate.Ui
 
     public static FrameworkElement Close() =>
       Stroke("M5.5,5.5 L14.5,14.5 M14.5,5.5 L5.5,14.5", 1.7);
+
+    /// <summary>
+    /// 12-wedge rainbow color wheel (picker affordance), similar to common “Colors” toolbar icons.
+    /// </summary>
+    public static FrameworkElement ColorWheel(double size = 18)
+    {
+      // Clockwise from top: yellow → orange → red → magenta → violet → blue → cyan → greens.
+      Color[] wedges =
+      {
+        Color.FromRgb(0xF5, 0xD0, 0x3B),
+        Color.FromRgb(0xF0, 0xA0, 0x28),
+        Color.FromRgb(0xE8, 0x5D, 0x2C),
+        Color.FromRgb(0xD9, 0x2B, 0x4A),
+        Color.FromRgb(0xC0, 0x2A, 0x8A),
+        Color.FromRgb(0x7B, 0x2C, 0xBF),
+        Color.FromRgb(0x2F, 0x4B, 0xC7),
+        Color.FromRgb(0x1E, 0x88, 0xE5),
+        Color.FromRgb(0x12, 0xA3, 0xA8),
+        Color.FromRgb(0x1A, 0xA3, 0x5A),
+        Color.FromRgb(0x4C, 0xAF, 0x50),
+        Color.FromRgb(0x9C, 0xC9, 0x2F),
+      };
+
+      var canvas = new Canvas
+      {
+        Width = size,
+        Height = size,
+        IsHitTestVisible = false,
+        SnapsToDevicePixels = true
+      };
+
+      double cx = size * 0.5;
+      double cy = size * 0.5;
+      double radius = size * 0.5 - 0.4;
+      const int n = 12;
+      double step = 2 * Math.PI / n;
+      double start = -Math.PI / 2;
+
+      for (int i = 0; i < n; i++)
+      {
+        double a0 = start + i * step;
+        double a1 = a0 + step;
+        var fig = new PathFigure
+        {
+          StartPoint = new Point(cx, cy),
+          IsClosed = true,
+          IsFilled = true
+        };
+        fig.Segments.Add(new LineSegment(Polar(cx, cy, radius, a0), true));
+        fig.Segments.Add(new ArcSegment(
+          Polar(cx, cy, radius, a1),
+          new Size(radius, radius),
+          0,
+          isLargeArc: false,
+          SweepDirection.Clockwise,
+          isStroked: true));
+
+        var geo = new PathGeometry();
+        geo.Figures.Add(fig);
+        geo.Freeze();
+
+        var brush = new SolidColorBrush(wedges[i]);
+        brush.Freeze();
+        canvas.Children.Add(new Path
+        {
+          Data = geo,
+          Fill = brush,
+          Stroke = brush,
+          StrokeThickness = 0.4
+        });
+      }
+
+      return canvas;
+    }
+
+    private static Point Polar(double cx, double cy, double r, double angle) =>
+      new Point(cx + r * Math.Cos(angle), cy + r * Math.Sin(angle));
 
     private static Path Fill(string data)
     {

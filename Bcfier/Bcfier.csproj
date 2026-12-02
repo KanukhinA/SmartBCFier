@@ -5,7 +5,7 @@
     <OutputType>Library</OutputType>
     <RootNamespace>Bcfier</RootNamespace>
     <AssemblyName>Bcfier</AssemblyName>
-    <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
+    <ApplicationIcon>..\Assets\icon.ico</ApplicationIcon>
     <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
 
@@ -35,14 +35,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="Assets\icon.ico" />
     <Resource Include="Assets\SmartBcfier16.png" />
     <Resource Include="Assets\SmartBcfier32.png" />
-    <Resource Include="Assets\BCFierIcon16x16.png" />
-    <Resource Include="Assets\BCFierIcon32x32.png" />
-    <Resource Include="Assets\BCFierIcon64x64.png" />
+    <Resource Include="Assets\QuickBcf16.png" />
+    <Resource Include="Assets\QuickBcf32.png" />
     <EmbeddedResource Include="Assets\SmartBcfier16.png" LogicalName="Bcfier.Assets.SmartBcfier16.png" />
     <EmbeddedResource Include="Assets\SmartBcfier32.png" LogicalName="Bcfier.Assets.SmartBcfier32.png" />
+    <EmbeddedResource Include="Assets\QuickBcf16.png" LogicalName="Bcfier.Assets.QuickBcf16.png" />
+    <EmbeddedResource Include="Assets\QuickBcf32.png" LogicalName="Bcfier.Assets.QuickBcf32.png" />
     <Resource Include="Fonts\*.ttf" />
   </ItemGroup>
 </Project>

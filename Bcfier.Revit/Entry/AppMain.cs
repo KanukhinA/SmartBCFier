@@ -50,8 +50,8 @@ namespace Bcfier.Revit.Entry
           dll,
           "Bcfier.Revit.Entry.CmdQuickBcf");
         quickData.ToolTip = Loc.QuickBcfRibbonTooltip;
-        quickData.Image = RibbonIcons.QuickBcf(16);
-        quickData.LargeImage = RibbonIcons.QuickBcf(32);
+        quickData.Image = LoadPngImgSource("Bcfier.Assets.QuickBcf16.png", assetsDll);
+        quickData.LargeImage = LoadPngImgSource("Bcfier.Assets.QuickBcf32.png", assetsDll);
 
         panel.AddItem(mainData);
         panel.AddItem(quickData);

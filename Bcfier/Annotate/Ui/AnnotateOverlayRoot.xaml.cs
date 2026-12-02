@@ -78,6 +78,12 @@ namespace Bcfier.Annotate.Ui
     private const double CropHandleSize = 10;
     private const double CropMinDip = 24;
 
+    private bool _hudPosScheduled;
+    private bool _hudPosNeedsLayout;
+    private Rect _cachedMonitorDip;
+    private bool _hasCachedMonitor;
+    private Size _cachedMonitorRootSize;
+
     // Sitch FontSizeCombo ItemsSource
     private static readonly double[] FontSizePresets = { 12, 14, 16, 20, 24, 28, 34, 40, 48, 64, 80, 96 };
 
@@ -112,6 +118,9 @@ namespace Bcfier.Annotate.Ui
       _canAppendCurrent = canAppendCurrent;
       _skipSelect = skipSelect;
       _visInfo = visInfo;
+      // Share the frozen capture — no clone; AnnotationDocument also reuses this instance.
+      if (_freeze.CanFreeze && !_freeze.IsFrozen)
+        _freeze.Freeze();
       FreezeImage.Source = _freeze;
       Destination = AnnotateSaveDestination.Cancelled;
       ResultImage = null;
@@ -132,6 +141,8 @@ namespace Bcfier.Annotate.Ui
       else
       {
         FreezeImage.Stretch = Stretch.Fill;
+        // Cache the full-desktop freeze while selecting; cleared in EnterAnnotate.
+        FreezeImage.CacheMode = new BitmapCache { EnableClearType = false, RenderAtScale = 1 };
         _phase = Phase.Selecting;
         SelectLayer.Visibility = Visibility.Visible;
         ToolRailHost.Visibility = Visibility.Collapsed;
@@ -203,12 +214,9 @@ namespace Bcfier.Annotate.Ui
         _customColorHex = NormalizeHex(savedCustom);
 
       foreach (string hex in SpPalette)
-        SwatchPanel.Children.Add(CreateSwatchButton(hex, isCustom: false));
+        SwatchPanel.Children.Add(CreateSwatchButton(hex));
 
-      _customSwatch = CreateSwatchButton(_customColorHex, isCustom: true);
-      _customSwatch.ToolTip = "Свой цвет…";
-      _customSwatch.Click -= Color_Click;
-      _customSwatch.Click += CustomColor_Click;
+      _customSwatch = CreateColorWheelButton();
       SwatchPanel.Children.Add(_customSwatch);
 
       WidthPresets.Children.Clear();
@@ -302,7 +310,7 @@ namespace Bcfier.Annotate.Ui
       }
     }
 
-    private Button CreateSwatchButton(string hex, bool isCustom)
+    private Button CreateSwatchButton(string hex)
     {
       var swatch = new Button
       {
@@ -316,8 +324,33 @@ namespace Bcfier.Annotate.Ui
         Cursor = Cursors.Hand,
         ToolTip = hex
       };
-      swatch.Template = CreateSwatchTemplate(isCustom);
+      swatch.Template = CreateSwatchTemplate();
       swatch.Click += Color_Click;
+      _swatchButtons.Add(swatch);
+      return swatch;
+    }
+
+    /// <summary>Rainbow wheel opens the system color dialog (replaces the old “+” custom swatch).</summary>
+    private Button CreateColorWheelButton()
+    {
+      var swatch = new Button
+      {
+        Width = 24,
+        Height = 24,
+        Margin = new Thickness(3),
+        Background = Brushes.Transparent,
+        BorderThickness = new Thickness(1.5),
+        BorderBrush = SwatchRingIdle,
+        Tag = _customColorHex,
+        Cursor = Cursors.Hand,
+        ToolTip = "Цвета…",
+        Content = SitchToolIcons.ColorWheel(16),
+        HorizontalContentAlignment = System.Windows.HorizontalAlignment.Center,
+        VerticalContentAlignment = VerticalAlignment.Center,
+        Padding = new Thickness(0)
+      };
+      swatch.Template = CreateColorWheelTemplate();
+      swatch.Click += CustomColor_Click;
       _swatchButtons.Add(swatch);
       return swatch;
     }
@@ -326,7 +359,7 @@ namespace Bcfier.Annotate.Ui
       string.Equals(hex, "#FFFFFF", StringComparison.OrdinalIgnoreCase)
       || string.Equals(hex, "#FFFFFFFF", StringComparison.OrdinalIgnoreCase);
 
-    private static ControlTemplate CreateSwatchTemplate(bool isCustom)
+    private static ControlTemplate CreateSwatchTemplate()
     {
       var template = new ControlTemplate(typeof(Button));
       var root = new FrameworkElementFactory(typeof(Grid));
@@ -346,26 +379,32 @@ namespace Bcfier.Annotate.Ui
       });
       root.AppendChild(ellipse);
 
-      if (isCustom)
+      template.VisualTree = root;
+      return template;
+    }
+
+    private static ControlTemplate CreateColorWheelTemplate()
+    {
+      var template = new ControlTemplate(typeof(Button));
+      var root = new FrameworkElementFactory(typeof(Grid));
+
+      var ellipse = new FrameworkElementFactory(typeof(Ellipse));
+      ellipse.SetValue(Shape.FillProperty, Brushes.White);
+      ellipse.SetBinding(Shape.StrokeProperty, new System.Windows.Data.Binding("BorderBrush")
       {
-        // Small "+" so the custom slot is obvious even when filled.
-        var plus = new FrameworkElementFactory(typeof(TextBlock));
-        plus.SetValue(TextBlock.TextProperty, "+");
-        plus.SetValue(TextBlock.FontSizeProperty, 11.0);
-        plus.SetValue(TextBlock.FontWeightProperty, FontWeights.Bold);
-        plus.SetValue(TextBlock.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Center);
-        plus.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
-        plus.SetValue(TextBlock.IsHitTestVisibleProperty, false);
-        plus.SetValue(TextBlock.ForegroundProperty, Brushes.White);
-        plus.SetValue(TextBlock.EffectProperty, new System.Windows.Media.Effects.DropShadowEffect
-        {
-          BlurRadius = 2,
-          ShadowDepth = 0,
-          Opacity = 0.7,
-          Color = Colors.Black
-        });
-        root.AppendChild(plus);
-      }
+        RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)
+      });
+      ellipse.SetBinding(Shape.StrokeThicknessProperty, new System.Windows.Data.Binding("BorderThickness.Left")
+      {
+        RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)
+      });
+      root.AppendChild(ellipse);
+
+      var content = new FrameworkElementFactory(typeof(ContentPresenter));
+      content.SetValue(FrameworkElement.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Center);
+      content.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+      content.SetValue(UIElement.IsHitTestVisibleProperty, false);
+      root.AppendChild(content);
 
       template.VisualTree = root;
       return template;
@@ -380,6 +419,7 @@ namespace Bcfier.Annotate.Ui
       {
         string hex = swatch.Tag as string ?? string.Empty;
         bool selected = ColorsEqualHex(hex, current);
+        bool isWheel = ReferenceEquals(swatch, _customSwatch);
         if (selected)
         {
           swatch.BorderBrush = SwatchRingSelected;
@@ -388,7 +428,10 @@ namespace Bcfier.Annotate.Ui
         else
         {
           swatch.BorderBrush = SwatchRingIdle;
-          swatch.BorderThickness = NeedsIdleRing(hex) ? new Thickness(1.5) : new Thickness(0);
+          // Wheel + white swatch keep a light ring so they stay visible on glass HUD.
+          swatch.BorderThickness = (isWheel || NeedsIdleRing(hex))
+            ? new Thickness(1.5)
+            : new Thickness(0);
         }
       }
     }
@@ -530,10 +573,10 @@ namespace Bcfier.Annotate.Ui
       Point p = e.GetPosition(RootGrid);
       Rect next = Normalize(_selStart.Value, p);
       // Skip no-op updates (sub-pixel jitter) to cut layout/render churn.
-      if (Math.Abs(next.X - _selDip.X) < 0.5
-          && Math.Abs(next.Y - _selDip.Y) < 0.5
-          && Math.Abs(next.Width - _selDip.Width) < 0.5
-          && Math.Abs(next.Height - _selDip.Height) < 0.5)
+      if (Math.Abs(next.X - _selDip.X) < 1.0
+          && Math.Abs(next.Y - _selDip.Y) < 1.0
+          && Math.Abs(next.Width - _selDip.Width) < 1.0
+          && Math.Abs(next.Height - _selDip.Height) < 1.0)
         return;
       _selDip = next;
       PlaceSelRect(_selDip);
@@ -569,6 +612,8 @@ namespace Bcfier.Annotate.Ui
       _phase = Phase.Annotating;
       SelectLayer.Visibility = Visibility.Collapsed;
       Cursor = Cursors.Arrow;
+      // Drop full-desktop BitmapCache — crop canvas holds the working image now.
+      FreezeImage.CacheMode = null;
 
       // Annotate-existing: always the full freeze (letterbox is UI-only). Cropping here
       // would shrink the saved PNG when DipToPixels/Uniform disagree.
@@ -597,7 +642,7 @@ namespace Bcfier.Annotate.Ui
       UpdateOptionPanelsVisibility();
       UpdateUndoRedoEnabled();
       UpdateSwatchSelection();
-      ScheduleHudPosition();
+      ScheduleHudPosition(needsLayout: true);
       Focus();
     }
 
@@ -698,12 +743,24 @@ namespace Bcfier.Annotate.Ui
       ArrowConcave.IsChecked = style == ArrowStyle.Concave;
     }
 
-    private void ScheduleHudPosition()
+    /// <param name="needsLayout">
+    /// True after tool/panel visibility changes. Crop-drag passes false to avoid
+    /// RootGrid.UpdateLayout on every mouse move.
+    /// </param>
+    private void ScheduleHudPosition(bool needsLayout = false)
     {
+      if (needsLayout)
+        _hudPosNeedsLayout = true;
+      if (_hudPosScheduled)
+        return;
+      _hudPosScheduled = true;
       Dispatcher.BeginInvoke(new Action(() =>
       {
-        // Visibility swaps (ArrowPanel / TextPanel) must finish layout before measure.
-        RootGrid.UpdateLayout();
+        _hudPosScheduled = false;
+        bool layout = _hudPosNeedsLayout;
+        _hudPosNeedsLayout = false;
+        if (layout)
+          RootGrid.UpdateLayout();
         PositionHudNearSelection();
       }), System.Windows.Threading.DispatcherPriority.Render);
     }
@@ -898,50 +955,30 @@ namespace Bcfier.Annotate.Ui
     }
 
     /// <summary>
-    /// RootGrid DIP bounds of the monitor that contains the given overlay point.
-    /// Overlay covers the virtual desktop; freeze pixels map 1:1 onto RootGrid via Stretch.Fill.
+    /// Overlay is already one physical monitor (cursor/owner screen at launch).
+    /// HUD clamps to the full RootGrid — no virtual-desktop math.
     /// </summary>
     private Rect GetMonitorDipBoundsForPoint(double dipX, double dipY)
     {
       double rootW = RootGrid.ActualWidth;
       double rootH = RootGrid.ActualHeight;
-      var fallback = new Rect(0, 0, Math.Max(1, rootW), Math.Max(1, rootH));
+      var bounds = new Rect(0, 0, Math.Max(1, rootW), Math.Max(1, rootH));
       if (rootW < 32 || rootH < 32)
-        return fallback;
+        return bounds;
 
-      try
-      {
-        Int32Rect virt = NativeScreen.GetVirtualScreenBounds();
-        if (virt.Width <= 0 || virt.Height <= 0)
-          return fallback;
+      var rootSize = new Size(rootW, rootH);
+      if (_hasCachedMonitor && _cachedMonitorRootSize == rootSize)
+        return _cachedMonitorDip;
 
-        double sx = virt.Width / rootW;
-        double sy = virt.Height / rootH;
-        int screenX = virt.X + (int)Math.Round(dipX * sx);
-        int screenY = virt.Y + (int)Math.Round(dipY * sy);
+      _cachedMonitorDip = bounds;
+      _cachedMonitorRootSize = rootSize;
+      _hasCachedMonitor = true;
+      return _cachedMonitorDip;
+    }
 
-        System.Windows.Forms.Screen screen = System.Windows.Forms.Screen.FromPoint(
-          new System.Drawing.Point(screenX, screenY));
-        if (screen == null)
-          return fallback;
-
-        System.Drawing.Rectangle b = screen.Bounds;
-        double x = (b.X - virt.X) / sx;
-        double y = (b.Y - virt.Y) / sy;
-        double w = b.Width / sx;
-        double h = b.Height / sy;
-
-        // Keep within RootGrid in case of DPI/rounding drift.
-        x = Clamp(x, 0, rootW);
-        y = Clamp(y, 0, rootH);
-        w = Clamp(w, 1, rootW - x);
-        h = Clamp(h, 1, rootH - y);
-        return new Rect(x, y, w, h);
-      }
-      catch
-      {
-        return fallback;
-      }
+    private void InvalidateMonitorCache()
+    {
+      _hasCachedMonitor = false;
     }
 
     private static double Clamp(double v, double min, double max)
@@ -1230,7 +1267,7 @@ namespace Bcfier.Annotate.Ui
       if (CanvasHost != null)
         CanvasHost.Tool = kind;
       UpdateOptionPanelsVisibility();
-      ScheduleHudPosition();
+      ScheduleHudPosition(needsLayout: true);
       PersistToolSettings();
     }
 
@@ -1312,8 +1349,7 @@ namespace Bcfier.Annotate.Ui
         if (_customSwatch != null)
         {
           _customSwatch.Tag = _customColorHex;
-          _customSwatch.Background = new SolidColorBrush(picked);
-          _customSwatch.ToolTip = "Свой цвет: " + _customColorHex;
+          _customSwatch.ToolTip = "Цвета: " + _customColorHex;
         }
 
         ApplyStrokeColor(picked);
@@ -1371,8 +1407,15 @@ namespace Bcfier.Annotate.Ui
 
     private void UpdateUndoRedoEnabled()
     {
-      UndoBtn.IsEnabled = _doc != null && _doc.CanUndo;
-      RedoBtn.IsEnabled = _doc != null && _doc.CanRedo;
+      bool canUndo = _doc != null && _doc.CanUndo;
+      bool canRedo = _doc != null && _doc.CanRedo;
+      UndoBtn.IsEnabled = canUndo;
+      RedoBtn.IsEnabled = canRedo;
+      // Icons bind to Foreground — force muted gray when there is nothing to undo/redo.
+      Brush fg = (Brush)FindResource(canUndo ? "SpBrush.Foreground" : "SpBrush.Muted");
+      Brush fgRedo = (Brush)FindResource(canRedo ? "SpBrush.Foreground" : "SpBrush.Muted");
+      UndoBtn.Foreground = fg;
+      RedoBtn.Foreground = fgRedo;
     }
 
     private void Gear_Click(object sender, RoutedEventArgs e)
@@ -1706,6 +1749,8 @@ namespace Bcfier.Annotate.Ui
       _editingIsNew = isNew;
       _editingOriginalText = t.Text ?? string.Empty;
       CanvasHost.EditingText = t;
+      if (!isNew)
+        _doc?.SetPreviewExclude(t);
 
       FontSizeCombo.Text = t.FontSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
       if (_doc != null)
@@ -1777,6 +1822,7 @@ namespace Bcfier.Annotate.Ui
     private void HideEditBox()
     {
       CanvasHost.EditingText = null;
+      _doc?.SetPreviewExclude(null);
       EditBox.Visibility = Visibility.Collapsed;
       TextEditLayer.IsHitTestVisible = false;
       EditBox.Text = string.Empty;
@@ -1817,6 +1863,7 @@ namespace Bcfier.Annotate.Ui
     protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
     {
       base.OnRenderSizeChanged(sizeInfo);
+      InvalidateMonitorCache();
       if (_phase == Phase.Annotating)
       {
         UpdateDim(_selDip);

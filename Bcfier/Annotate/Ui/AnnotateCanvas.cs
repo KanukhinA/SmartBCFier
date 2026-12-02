@@ -19,6 +19,17 @@ namespace Bcfier.Annotate.Ui
     private Point _moveLast;
     private bool _movePushedUndo;
 
+    private static readonly Pen SelectionOutlinePen;
+
+    static AnnotateCanvas()
+    {
+      SelectionOutlinePen = new Pen(new SolidColorBrush(Color.FromRgb(0x0D, 0xA9, 0xCA)), 1.5)
+      {
+        DashStyle = DashStyles.Dash
+      };
+      SelectionOutlinePen.Freeze();
+    }
+
     public AnnotateToolKind Tool
     {
       get => _tool;
@@ -61,11 +72,21 @@ namespace Bcfier.Annotate.Ui
 
       double scale = GetScale();
       drawingContext.PushTransform(new ScaleTransform(scale, scale));
-      _doc.RenderPreview(drawingContext, _draft, EditingText);
+
+      Annotation exclude = EditingText;
+      bool redrawExclude = false;
+      if (_moving && _selected != null && EditingText == null)
+      {
+        exclude = _selected;
+        redrawExclude = true;
+      }
+
+      _doc.RenderPreview(drawingContext, _draft, exclude, redrawExclude);
+
       if (_selected != null && _tool == AnnotateToolKind.Select)
       {
         Rect b = _selected.Bounds;
-        var pen = new Pen(new SolidColorBrush(Color.FromRgb(0x0D, 0xA9, 0xCA)), 1.5 / scale)
+        var pen = new Pen(SelectionOutlinePen.Brush, 1.5 / scale)
         {
           DashStyle = DashStyles.Dash
         };
@@ -97,6 +118,7 @@ namespace Bcfier.Annotate.Ui
             ReleaseMouseCapture();
 
           _selected = hit;
+          _doc.SetPreviewExclude(hit);
           RequestEditExistingText?.Invoke(hit);
           e.Handled = true;
           InvalidateVisual();
@@ -197,12 +219,14 @@ namespace Bcfier.Annotate.Ui
         if (!_movePushedUndo)
         {
           _doc.BeginMutate();
+          _doc.SetPreviewExclude(_selected);
           _movePushedUndo = true;
         }
         Vector d = p - _moveLast;
         _selected.MoveBy(d);
         _moveLast = p;
-        _doc.EndMutate();
+        // Do not EndMutate/RaiseChanged each move — committed layer stays cached without this item.
+        InvalidateVisual();
         return;
       }
 
@@ -215,7 +239,13 @@ namespace Bcfier.Annotate.Ui
       else if (_draft is BlurAnnotation blur)
         blur.End = p;
       else if (_penDraft != null)
+      {
+        // Thin pen points: skip sub-pixel jitter that balloons StreamGeometry rebuilds.
+        Point last = _penDraft.Points[_penDraft.Points.Count - 1];
+        if ((p - last).LengthSquared < 1.0)
+          return;
         _penDraft.Points.Add(p);
+      }
       InvalidateVisual();
     }
 
@@ -224,8 +254,14 @@ namespace Bcfier.Annotate.Ui
       base.OnMouseLeftButtonUp(e);
       if (_moving)
       {
+        bool didMove = _movePushedUndo;
         _moving = false;
         _movePushedUndo = false;
+        if (didMove)
+        {
+          _doc?.SetPreviewExclude(null);
+          _doc?.EndMutate();
+        }
         ReleaseMouseCapture();
         InvalidateVisual();
         return;

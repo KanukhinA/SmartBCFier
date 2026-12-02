@@ -18,7 +18,7 @@ In the UI the product appears as **BCF Issues** / **Замечания BCF**.
 | **Windows Viewer** | Edit BCF without Revit |
 | **BCF** | Read 1.0–3.0 · write 2.1 or 3.0 |
 | **Languages** | English, Russian |
-| **Version** | 1.0.25 |
+| **Version** | 1.0.26 |
 
 ---
 

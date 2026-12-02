@@ -5,7 +5,7 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>Bcfier.Win</RootNamespace>
     <AssemblyName>BCFier.Win</AssemblyName>
-    <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
+    <ApplicationIcon>..\Assets\icon.ico</ApplicationIcon>
     <!-- Один TFM: не зависит от года Revit -->
     <TargetFrameworks></TargetFrameworks>
     <TargetFramework>net48</TargetFramework>
@@ -31,8 +31,4 @@
     </ProjectReference>
   </ItemGroup>
 
-  <ItemGroup>
-    <Resource Include="Assets\icon.ico" />
-    <Resource Include="Assets\SmartBcfier32.png" />
-  </ItemGroup>
 </Project>

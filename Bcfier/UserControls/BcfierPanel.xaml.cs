@@ -1222,9 +1222,9 @@ namespace Bcfier.UserControls
     /// </summary>
     private DispatcherTimer CreateLoadingMessageTimer()
     {
-      var timer = new DispatcherTimer(DispatcherPriority.Background)
+      var timer = new DispatcherTimer(DispatcherPriority.Normal)
       {
-        Interval = TimeSpan.FromMilliseconds(150)
+        Interval = TimeSpan.FromMilliseconds(100)
       };
       timer.Tick += (_, __) => FlushPendingLoadingMessage();
       return timer;
@@ -1704,12 +1704,13 @@ namespace Bcfier.UserControls
           return;
 
         ShowLoadingOverlay("Загрузка BCF...");
-        UpdateLoadingOverlayMessage("Чтение BCF-архива...");
+        UpdateLoadingOverlayMessage("Чтение BCF…");
 
         var uiSw = System.Diagnostics.Stopwatch.StartNew();
         Debug.WriteLine("[BCFier-UI] before Task.Run: " + uiSw.ElapsedMilliseconds + "ms");
 
-        var loadResult = await Task.Run(() =>
+        // Отдельный поток: не Task.Run на пуле Revit — иначе редкие зависания Zip/IO.
+        var loadResult = await Task.Factory.StartNew(() =>
         {
           var result = new List<BcfFile>();
           var errors = new List<string>();
@@ -1728,7 +1729,8 @@ namespace Bcfier.UserControls
           }
 
           return new { Files = result, Errors = errors };
-        });
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)
+          .ConfigureAwait(true);
 
         List<BcfFile> loadedFiles = loadResult.Files;
 

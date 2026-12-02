@@ -41,7 +41,11 @@
   </UserControl.Resources>
 
   <Grid x:Name="RootGrid" ClipToBounds="True">
-    <Image x:Name="FreezeImage" Stretch="Fill" IsHitTestVisible="False" />
+    <Image
+      x:Name="FreezeImage"
+      Stretch="Fill"
+      IsHitTestVisible="False"
+      RenderOptions.BitmapScalingMode="NearestNeighbor" />
 
     <!-- Four-rect dim (not CombinedGeometry) — cheap to update on every mouse move. -->
     <Canvas x:Name="DimLayer" IsHitTestVisible="False">
@@ -107,9 +111,6 @@
       BorderBrush="{StaticResource HudBrush.GlassBorder}"
       BorderThickness="1"
       CornerRadius="{StaticResource HudRadius}">
-      <Border.Effect>
-        <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.25" Color="#7A8496" />
-      </Border.Effect>
       <StackPanel x:Name="ToolRail" Orientation="Vertical" HorizontalAlignment="Center" />
     </Border>
 
@@ -122,9 +123,6 @@
       BorderBrush="{StaticResource HudBrush.GlassBorder}"
       BorderThickness="1"
       CornerRadius="{StaticResource HudRadius}">
-      <Border.Effect>
-        <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.25" Color="#7A8496" />
-      </Border.Effect>
       <!-- WrapPanel: on a narrow crop/monitor the strip grows past the crop and wraps instead of clipping -->
       <WrapPanel x:Name="ChromeStrip" Orientation="Horizontal" VerticalAlignment="Center">
         <StackPanel x:Name="SwatchPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0" />
@@ -285,9 +283,6 @@
         Padding="14"
         MinWidth="340"
         MaxWidth="420">
-        <Border.Effect>
-          <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.25" Color="#7A8496" />
-        </Border.Effect>
         <StackPanel>
           <TextBlock Text="Настройки Quick BCF" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,10"
                      Foreground="{StaticResource SpBrush.Foreground}" />

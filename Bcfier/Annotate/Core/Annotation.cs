@@ -11,7 +11,10 @@ namespace Bcfier.Annotate.Core
     public double Thickness { get; set; } = 3;
 
     public abstract Annotation Clone();
-    public abstract void Render(DrawingContext dc, BitmapSource baseImage);
+    /// <param name="highQuality">
+    /// False for live draft preview (e.g. cheap blur placeholder). True for committed layer / Flatten.
+    /// </param>
+    public abstract void Render(DrawingContext dc, BitmapSource baseImage, bool highQuality = true);
     public abstract Rect Bounds { get; }
     public virtual void MoveBy(Vector delta) { }
   }
@@ -67,7 +70,7 @@ namespace Bcfier.Annotate.Core
       End += delta;
     }
 
-    public override void Render(DrawingContext dc, BitmapSource baseImage)
+    public override void Render(DrawingContext dc, BitmapSource baseImage, bool highQuality = true)
     {
       Vector v = End - Start;
       double len = v.Length;
@@ -274,7 +277,7 @@ namespace Bcfier.Annotate.Core
       End += delta;
     }
 
-    public override void Render(DrawingContext dc, BitmapSource baseImage)
+    public override void Render(DrawingContext dc, BitmapSource baseImage, bool highQuality = true)
     {
       var pen = new Pen(new SolidColorBrush(Stroke), Thickness)
       {
@@ -331,7 +334,7 @@ namespace Bcfier.Annotate.Core
         Points[i] = Points[i] + delta;
     }
 
-    public override void Render(DrawingContext dc, BitmapSource baseImage)
+    public override void Render(DrawingContext dc, BitmapSource baseImage, bool highQuality = true)
     {
       if (Points == null || Points.Count < 2)
         return;
@@ -387,7 +390,7 @@ namespace Bcfier.Annotate.Core
 
     public override void MoveBy(Vector delta) => Origin += delta;
 
-    public override void Render(DrawingContext dc, BitmapSource baseImage)
+    public override void Render(DrawingContext dc, BitmapSource baseImage, bool highQuality = true)
     {
       if (string.IsNullOrEmpty(Text))
         return;
@@ -436,7 +439,7 @@ namespace Bcfier.Annotate.Core
 
     public override void MoveBy(Vector delta) => Center += delta;
 
-    public override void Render(DrawingContext dc, BitmapSource baseImage)
+    public override void Render(DrawingContext dc, BitmapSource baseImage, bool highQuality = true)
     {
       var fill = new SolidColorBrush(Stroke);
       dc.DrawEllipse(fill, null, Center, Radius, Radius);
@@ -476,11 +479,18 @@ namespace Bcfier.Annotate.Core
       End += delta;
     }
 
-    public override void Render(DrawingContext dc, BitmapSource baseImage)
+    public override void Render(DrawingContext dc, BitmapSource baseImage, bool highQuality = true)
     {
       Rect r = Bounds;
       if (r.Width < 2 || r.Height < 2 || baseImage == null)
         return;
+
+      // Live draft: flat placeholder — CroppedBitmap/TransformedBitmap every mouse move is too costly.
+      if (!highQuality)
+      {
+        dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(160, 90, 101, 112)), null, r);
+        return;
+      }
 
       // Pixelate: draw scaled-down crop stretched back
       int px = Math.Max(1, (int)(r.Width / 12));
