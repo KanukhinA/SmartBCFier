@@ -16,6 +16,12 @@ Settings file: `%LocalAppData%\BCFier\settings.config`.
 
 From a plan, section, or elevation the file stores both a standard 3D camera (for other apps / models) and a Revit view link in a sidecar. Details: [BCF extensions](bcf-extensions.md) (extra files in the archive).
 
+### Open a BCF from Explorer
+
+Double-click a `.bcf` / `.bcfzip`, or use **Open in Revit / Открыть в Revit** in the context menu. `SmartBcfier.Open.exe` sends the file to a running Revit that has Smart BCFier loaded (if several Revit windows are open, pick one). With no Revit listening, the Windows Viewer opens when installed.
+
+You can also drag a file onto the **already open** BCF panel. Drop onto the Revit canvas is not used (avoids system-wide mouse hitching when Revit is busy).
+
 ---
 
 ## Table mode

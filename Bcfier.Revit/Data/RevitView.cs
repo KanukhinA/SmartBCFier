@@ -869,11 +869,12 @@ namespace Bcfier.Revit.Data
             XYZ max = crop.Max;
             viewCenter = transform.OfPoint((min + max) * 0.5);
 
+            // Как у зума UIView: ViewToWorldScale = половина высоты кадра.
             double height = Math.Abs(max.Y - min.Y);
             if (height < 1e-6)
                 height = Math.Abs(max.X - min.X);
 
-            zoomMeters = height.ToMeters();
+            zoomMeters = (height * 0.5).ToMeters();
             return viewCenter != null && zoomMeters > 1e-6 && !double.IsNaN(zoomMeters);
         }
 

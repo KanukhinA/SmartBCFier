@@ -16,6 +16,7 @@ using Bcfier.Revit.Data;
 using Bcfier.Revit.Entry;
 using System.ComponentModel;
 using System.Threading.Tasks;
+using System.Windows.Threading;
 using Component = Bcfier.Bcf.Bcf2.Component;
 using Point = Bcfier.Bcf.Bcf2.Point;
 using Bcfier.Data.Utils;
@@ -62,13 +63,25 @@ namespace Bcfier.Revit
 
     /// <summary>
     /// Загружает BCF-файлы в уже открытую панель.
+    /// Старт через Dispatcher.ApplicationIdle: вызов идёт из ExternalEvent
+    /// (drop / IPC), и await OpenBcfFilesAsync с ConfigureAwait(true) иначе
+    /// может навсегда остаться на «Чтение BCF…» — continuation не доезжает до UI.
     /// </summary>
     public void OpenDroppedBcfFiles(IEnumerable<string> paths)
     {
-      if (paths == null)
+      if (paths == null || Bcfier == null)
         return;
 
-      Bcfier.OpenBcfFiles(paths);
+      var list = paths
+        .Where(path => !string.IsNullOrWhiteSpace(path))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToList();
+      if (list.Count == 0)
+        return;
+
+      Dispatcher.BeginInvoke(
+        new Action(() => Bcfier.OpenBcfFiles(list)),
+        DispatcherPriority.ApplicationIdle);
     }
 
     /// <summary>

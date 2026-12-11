@@ -64,7 +64,7 @@ namespace Bcfier.Bcf
       new Bcfier.ReportTable.ReportDocumentSettings();
 
     /// <summary>
-    /// Раскладка таблицы из Documents/report-table.xml (колонки + высота снимков).
+    /// Раскладка таблицы из Documents/report-table.xml (состав/порядок колонок + высота снимков).
     /// Null — ещё не задана; UI берёт глобальный дефолт из settings.config.
     /// </summary>
     public Bcfier.ReportTable.ReportTableLayout TableLayout { get; set; }

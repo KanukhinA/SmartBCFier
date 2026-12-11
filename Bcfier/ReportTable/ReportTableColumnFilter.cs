@@ -7,6 +7,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Bcfier.Localization;
 
 namespace Bcfier.ReportTable
@@ -139,6 +140,7 @@ namespace Bcfier.ReportTable
     private string _filterSearchText = string.Empty;
     private IList<ReportTableUserGroup> _groups;
     private bool _suppressSearchNotify;
+    private bool _deferredRefreshQueued;
 
     public event PropertyChangedEventHandler PropertyChanged;
     public event Action ColumnFiltersChanged;
@@ -346,6 +348,12 @@ namespace Bcfier.ReportTable
     /// <summary>Пересчитывает Filter/Sort после изменения содержимого _rows.</summary>
     public void RefreshView()
     {
+      if (IsViewTransactionActive())
+      {
+        QueueDeferredRefresh();
+        return;
+      }
+
       ApplyFilterToView();
       ApplySortToView();
     }
@@ -423,25 +431,77 @@ namespace Bcfier.ReportTable
 
     private void ApplyFilterToView()
     {
-      if (_activeFilters.Count == 0)
-        _view.Filter = null;
-      else
-        _view.Filter = obj => obj is ReportTableRow row && PassesAllFilters(row);
-      _view.Refresh();
+      if (IsViewTransactionActive())
+      {
+        QueueDeferredRefresh();
+        return;
+      }
+
+      try
+      {
+        if (_activeFilters.Count == 0)
+          _view.Filter = null;
+        else
+          _view.Filter = obj => obj is ReportTableRow row && PassesAllFilters(row);
+        _view.Refresh();
+      }
+      catch (InvalidOperationException)
+      {
+        // DataGrid ещё держит EditItem/AddNew — повторим после завершения транзакции.
+        QueueDeferredRefresh();
+      }
     }
 
     private void ApplySortToView()
     {
-      if (!_activeSortColumn.HasValue)
+      if (IsViewTransactionActive())
       {
-        _view.CustomSort = null;
-      }
-      else
-      {
-        _view.CustomSort = this;
+        QueueDeferredRefresh();
+        return;
       }
 
-      _view.Refresh();
+      try
+      {
+        if (!_activeSortColumn.HasValue)
+          _view.CustomSort = null;
+        else
+          _view.CustomSort = this;
+
+        _view.Refresh();
+      }
+      catch (InvalidOperationException)
+      {
+        QueueDeferredRefresh();
+      }
+    }
+
+    /// <summary>
+    /// ListCollectionView запрещает менять Filter/Sort во время AddNew/EditItem
+    /// (например, из DataGrid.CellEditEnding).
+    /// </summary>
+    private bool IsViewTransactionActive() =>
+      _view.IsAddingNew || _view.IsEditingItem;
+
+    private void QueueDeferredRefresh()
+    {
+      if (_deferredRefreshQueued)
+        return;
+
+      _deferredRefreshQueued = true;
+      // Loaded — после CommitEdit DataGrid и смены CurrentCell, Background иногда рано.
+      Dispatcher.CurrentDispatcher.BeginInvoke(
+        DispatcherPriority.Loaded,
+        new Action(() =>
+        {
+          _deferredRefreshQueued = false;
+          if (IsViewTransactionActive())
+          {
+            QueueDeferredRefresh();
+            return;
+          }
+
+          RefreshView();
+        }));
     }
 
     private bool PassesAllFilters(ReportTableRow row)

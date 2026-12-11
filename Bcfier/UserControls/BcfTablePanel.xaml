@@ -270,8 +270,9 @@
 
       <!--
         Миниатюра без рамки/фона — только картинка + курсор "рука".
-        Клик как в карточках: в Revit переходит к виду в модели, в Windows Viewer (модели нет) —
-        открывает изображение. Увеличение снимка в Revit доступно через контекстное меню.
+        Снимок с камерой: в Revit — переход к виду, в Viewer — открыть изображение.
+        Приложенная картинка (без камеры): раскрытие по двойному клику.
+        Увеличение снимка в Revit также через контекстное меню.
       -->
       <Style x:Key="TableSnapshotThumbButton" TargetType="Button">
         <Setter Property="Cursor" Value="Hand" />
@@ -289,11 +290,17 @@
           </Setter.Value>
         </Setter>
         <Style.Triggers>
-          <DataTrigger
-            Binding="{Binding Source={x:Static data:BcfHostCapabilities.SupportsOpenViewInModel}}"
-            Value="True">
+          <MultiDataTrigger>
+            <MultiDataTrigger.Conditions>
+              <Condition Binding="{Binding Source={x:Static data:BcfHostCapabilities.SupportsOpenViewInModel}}" Value="True" />
+              <Condition Binding="{Binding HasCamera}" Value="True" />
+            </MultiDataTrigger.Conditions>
             <Setter Property="Command" Value="{x:Static data:Commands.OpenAssociatedView}" />
             <Setter Property="ToolTip" Value="{x:Static loc:Loc.OpenViewTip}" />
+          </MultiDataTrigger>
+          <DataTrigger Binding="{Binding HasCamera}" Value="False">
+            <Setter Property="Command" Value="{x:Null}" />
+            <Setter Property="ToolTip" Value="{x:Static loc:Loc.TableOpenSnapshot}" />
           </DataTrigger>
         </Style.Triggers>
       </Style>
@@ -355,14 +362,15 @@
                   <Grid HorizontalAlignment="Center">
                     <Button
                       Style="{StaticResource TableSnapshotThumbButton}"
-                      CommandParameter="{Binding}">
+                      CommandParameter="{Binding}"
+                      PreviewMouseLeftButtonDown="SnapshotThumb_PreviewMouseLeftButtonDown">
                       <Image
                         Stretch="Uniform"
                         HorizontalAlignment="Stretch"
                         VerticalAlignment="Stretch"
                         MaxHeight="{Binding SnapshotMaxHeight, RelativeSource={RelativeSource AncestorType=local:BcfTablePanel}}"
-                        RenderOptions.BitmapScalingMode="HighQuality"
-                        Source="{Binding SnapshotPath, Converter={StaticResource PathToImageConv}}" />
+                        RenderOptions.BitmapScalingMode="Linear"
+                        Source="{Binding SnapshotPath, Converter={StaticResource PathToImageConv}, ConverterParameter=Detail}" />
                     </Button>
                     <themes:ButtonIcon
                       Width="14"
@@ -768,26 +776,27 @@
             RowStyle="{StaticResource TableIssueRowStyle}"
             IsReadOnly="False"
             CanUserSortColumns="False"
+            CanUserResizeColumns="True"
+            EnableColumnVirtualization="False"
             SelectionUnit="CellOrRowHeader"
             BorderThickness="0"
             Background="Transparent"
             VerticalAlignment="Top"
             SelectionChanged="IssuesGrid_SelectionChanged"
-            CellEditEnding="IssuesGrid_CellEditEnding"
-            LoadingRow="IssuesGrid_LoadingRow" />
+            CellEditEnding="IssuesGrid_CellEditEnding" />
 
           <TextBlock
             x:Name="EmptyHint"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
             Padding="40"
+            Visibility="Collapsed"
             FontSize="13"
             FontWeight="SemiBold"
             Foreground="{StaticResource SpBrush.Muted}"
             TextAlignment="Center"
             TextWrapping="Wrap"
-            Text="{x:Static loc:Loc.TableEmptyHint}"
-            Visibility="Collapsed" />
+            Text="{x:Static loc:Loc.TableEmptyHint}" />
 
           <Popup
             x:Name="ColumnFilterPopup"

@@ -417,7 +417,6 @@ namespace Bcfier.Localization
         public static string TableColumnFilterReset => Get("TableColumnFilterReset");
         public static string TableColumnsTip => Get("TableColumnsTip");
         public static string TableColumnsTitle => Get("TableColumnsTitle");
-        public static string TableColumnsHint => Get("TableColumnsHint");
         public static string TableColumnMoveUp => Get("TableColumnMoveUp");
         public static string TableColumnMoveDown => Get("TableColumnMoveDown");
         public static string TableColumnCustomName => Get("TableColumnCustomName");
@@ -445,9 +444,13 @@ namespace Bcfier.Localization
         public static string TableColGuid => Get("TableColGuid");
         public static string TableColDescriptionAndSnapshot => Get("TableColDescriptionAndSnapshot");
         public static string TableColTitleAndSnapshot => Get("TableColTitleAndSnapshot");
+        public static string TableColCommentsAndSnapshot => Get("TableColCommentsAndSnapshot");
         public static string TableColLinks => Get("TableColLinks");
         public static string TableCommentUserColumn => Get("TableCommentUserColumn");
         public static string TableCommentGroupColumn => Get("TableCommentGroupColumn");
+        public static string TableCommentShowAuthor => Get("TableCommentShowAuthor");
+        public static string TableCommentShowDate => Get("TableCommentShowDate");
+        public static string TableCommentShowTime => Get("TableCommentShowTime");
         public static string TableCommentScopeAll => Get("TableCommentScopeAll");
         public static string TableCommentScopeUser => Get("TableCommentScopeUser");
         public static string TableCommentScopeGroup => Get("TableCommentScopeGroup");
@@ -481,7 +484,9 @@ namespace Bcfier.Localization
         public static string TableRowDeleteIssue => Get("TableRowDeleteIssue");
         public static string TableRowNumberHeader => Get("TableRowNumberHeader");
         public static string TableAddSnapshotLink => Get("TableAddSnapshotLink");
+        public static string TableAddCommentLink => Get("TableAddCommentLink");
         public static string TableAddIssueLink => Get("TableAddIssueLink");
+        public static string TableAddReportLink => Get("TableAddReportLink");
         public static string TableAddCustomFieldsLink => Get("TableAddCustomFieldsLink");
         public static string TableAddFileLink => Get("TableAddFileLink");
         public static string TableAddUrlLink => Get("TableAddUrlLink");

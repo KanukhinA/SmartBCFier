@@ -5,6 +5,24 @@ All notable changes to Smart BCFier are documented here.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: `Major.Minor.Patch` (patch releases for day-to-day fixes and improvements).
 
+## [1.1.0] — 2026-12-11
+
+### Added
+
+- `SmartBcfier.Open.exe` — open `.bcf` / `.bcfzip` from Explorer into a running Revit (IPC) or the Windows Viewer.
+- Table mode: comment columns with scopes (all / user / group), title+snapshot and description+snapshot columns, per-column filter and sort.
+- Report table layout persisted in the BCF (`Documents/report-table.xml`); protocol row coloring in `custom-fields.xml`.
+
+### Changed
+
+- Sheet / section viewpoint open and zoom for Revit plan/section views.
+- Drop onto the already-open BCF panel (canvas drop removed to avoid mouse hitching).
+- Viewpoint / comment UI and imaging path for table snapshots.
+
+### Build
+
+- `build/Package-Open.ps1`; installer packages Open helper and file associations.
+
 ## [1.0.26] — 2026-12-02
 
 ### Added
@@ -56,6 +74,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: `Ma
 
 - First public release of Smart BCFier (Revit 2022 / 2023 / 2025 / 2026 add-in, Windows Viewer, Setup installer).
 
+[1.1.0]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v1.1.0
 [1.0.26]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.26.0
 [1.0.25]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.25.0
 [1.0.24]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.24.0

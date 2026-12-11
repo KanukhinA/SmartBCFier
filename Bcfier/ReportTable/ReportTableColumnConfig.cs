@@ -16,6 +16,9 @@ namespace Bcfier.ReportTable
     private ReportTableCommentScope _commentScope = ReportTableCommentScope.All;
     private string _commentUser;
     private string _commentGroupId;
+    private bool _showCommentAuthor = true;
+    private bool _showCommentDate = true;
+    private bool _showCommentTime;
 
     public event PropertyChangedEventHandler PropertyChanged;
 
@@ -98,6 +101,7 @@ namespace Bcfier.ReportTable
         OnPropertyChanged(nameof(IsCommentUserScope));
         OnPropertyChanged(nameof(IsCommentGroupScope));
         OnPropertyChanged(nameof(IsCommentColumn));
+        OnPropertyChanged(nameof(SupportsCommentFormat));
       }
     }
 
@@ -129,13 +133,60 @@ namespace Bcfier.ReportTable
       }
     }
 
-    public bool IsCommentColumn => Kind == ReportTableColumnKind.Comments;
+    /// <summary>В строке комментария показывать автора.</summary>
+    public bool ShowCommentAuthor
+    {
+      get => _showCommentAuthor;
+      set
+      {
+        if (_showCommentAuthor == value)
+          return;
+        _showCommentAuthor = value;
+        OnPropertyChanged();
+      }
+    }
+
+    /// <summary>В строке комментария показывать календарную дату.</summary>
+    public bool ShowCommentDate
+    {
+      get => _showCommentDate;
+      set
+      {
+        if (_showCommentDate == value)
+          return;
+        _showCommentDate = value;
+        OnPropertyChanged();
+      }
+    }
+
+    /// <summary>Вместе с датой показывать время (имеет смысл при ShowCommentDate).</summary>
+    public bool ShowCommentTime
+    {
+      get => _showCommentTime;
+      set
+      {
+        if (_showCommentTime == value)
+          return;
+        _showCommentTime = value;
+        OnPropertyChanged();
+      }
+    }
+
+    public bool IsCommentColumn =>
+      Kind == ReportTableColumnKind.Comments
+      || Kind == ReportTableColumnKind.CommentsAndSnapshot;
+
+    /// <summary>Чекбоксы формата строки комментария (автор / дата / время).</summary>
+    public bool SupportsCommentFormat => IsCommentColumn;
+
+    /// <summary>Можно дублировать/удалять как multi-instance (только Comments).</summary>
+    public bool IsCommentsMultiInstanceColumn => Kind == ReportTableColumnKind.Comments;
 
     public bool IsCommentUserScope =>
-      Kind == ReportTableColumnKind.Comments && CommentScope == ReportTableCommentScope.User;
+      IsCommentColumn && CommentScope == ReportTableCommentScope.User;
 
     public bool IsCommentGroupScope =>
-      Kind == ReportTableColumnKind.Comments && CommentScope == ReportTableCommentScope.Group;
+      IsCommentColumn && CommentScope == ReportTableCommentScope.Group;
 
     /// <summary>Заголовок для UI и экспорта.</summary>
     public string EffectiveHeader
@@ -162,6 +213,26 @@ namespace Bcfier.ReportTable
           }
 
           return Loc.GeneralComments;
+        }
+
+        if (Kind == ReportTableColumnKind.CommentsAndSnapshot)
+        {
+          if (CommentScope == ReportTableCommentScope.User
+              && !string.IsNullOrWhiteSpace(CommentUser))
+            return CommentUser.Trim() + " + " + Loc.GroupSnapshot;
+
+          if (CommentScope == ReportTableCommentScope.Group)
+          {
+            ReportTableUserGroup group = ReportTableUserGroups.Find(
+              ReportTableUserGroups.Load(),
+              CommentGroupId);
+            string groupName = group != null && !string.IsNullOrWhiteSpace(group.Name)
+              ? group.Name.Trim()
+              : Loc.TableCommentGroupColumn;
+            return groupName + " + " + Loc.GroupSnapshot;
+          }
+
+          return Loc.TableColCommentsAndSnapshot;
         }
 
         return GetDefaultHeader(Kind);
@@ -264,6 +335,8 @@ namespace Bcfier.ReportTable
           return Loc.TableColTitleAndSnapshot;
         case ReportTableColumnKind.Comments:
           return Loc.GeneralComments;
+        case ReportTableColumnKind.CommentsAndSnapshot:
+          return Loc.TableColCommentsAndSnapshot;
         case ReportTableColumnKind.Links:
           return Loc.TableColLinks;
         default:

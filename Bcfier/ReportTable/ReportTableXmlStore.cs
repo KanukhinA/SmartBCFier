@@ -10,7 +10,7 @@ using Bcfier.CustomFields;
 namespace Bcfier.ReportTable
 {
   /// <summary>
-  /// Раскладка таблицы (колонки + высота снимков) в Documents/report-table.xml.
+  /// Раскладка таблицы (состав/порядок колонок + высота снимков) в Documents/report-table.xml.
   /// </summary>
   public static class ReportTableXmlStore
   {
@@ -64,7 +64,10 @@ namespace Bcfier.ReportTable
           new XAttribute("TextAlign", column.TextAlign.ToString()),
           new XAttribute("CommentScope", column.CommentScope.ToString()),
           new XAttribute("CommentUser", column.CommentUser ?? string.Empty),
-          new XAttribute("CommentGroupId", column.CommentGroupId ?? string.Empty)));
+          new XAttribute("CommentGroupId", column.CommentGroupId ?? string.Empty),
+          new XAttribute("ShowCommentAuthor", column.ShowCommentAuthor ? "true" : "false"),
+          new XAttribute("ShowCommentDate", column.ShowCommentDate ? "true" : "false"),
+          new XAttribute("ShowCommentTime", column.ShowCommentTime ? "true" : "false")));
       }
 
       if (!root.Elements().Any())
@@ -184,6 +187,24 @@ namespace Bcfier.ReportTable
       if (!string.IsNullOrWhiteSpace(visibleRaw))
         bool.TryParse(visibleRaw, out visible);
 
+      bool isCommentKind = kind == ReportTableColumnKind.Comments
+        || kind == ReportTableColumnKind.CommentsAndSnapshot;
+
+      bool showAuthor = true;
+      string showAuthorRaw = (string)columnEl.Attribute("ShowCommentAuthor");
+      if (!string.IsNullOrWhiteSpace(showAuthorRaw))
+        bool.TryParse(showAuthorRaw, out showAuthor);
+
+      bool showDate = true;
+      string showDateRaw = (string)columnEl.Attribute("ShowCommentDate");
+      if (!string.IsNullOrWhiteSpace(showDateRaw))
+        bool.TryParse(showDateRaw, out showDate);
+
+      bool showTime = false;
+      string showTimeRaw = (string)columnEl.Attribute("ShowCommentTime");
+      if (!string.IsNullOrWhiteSpace(showTimeRaw))
+        bool.TryParse(showTimeRaw, out showTime);
+
       var config = new ReportTableColumnConfig
       {
         Id = ((string)columnEl.Attribute("Id") ?? string.Empty).Trim(),
@@ -192,9 +213,12 @@ namespace Bcfier.ReportTable
         Order = order,
         DisplayName = (string)columnEl.Attribute("DisplayName") ?? string.Empty,
         TextAlign = align,
-        CommentScope = kind == ReportTableColumnKind.Comments ? scope : ReportTableCommentScope.All,
+        CommentScope = isCommentKind ? scope : ReportTableCommentScope.All,
         CommentUser = (string)columnEl.Attribute("CommentUser") ?? string.Empty,
-        CommentGroupId = (string)columnEl.Attribute("CommentGroupId") ?? string.Empty
+        CommentGroupId = (string)columnEl.Attribute("CommentGroupId") ?? string.Empty,
+        ShowCommentAuthor = showAuthor,
+        ShowCommentDate = showDate,
+        ShowCommentTime = showTime
       };
       config.EnsureId();
       return config;

@@ -38,6 +38,7 @@
 |-----------|----------------|
 | Revit add-in | `%AppData%\Autodesk\Revit\Addins\{год}\` |
 | Windows Viewer | `%LocalAppData%\SmartBCFier\` |
+| `SmartBcfier.Open.exe` | `%LocalAppData%\SmartBCFier\` (ассоциации `.bcf` / `.bcfzip` → открытие в Revit или Viewer) |
 
 Исходник установщика: [`InnoSetup/SmartBcfier.iss`](../InnoSetup/SmartBcfier.iss).
 

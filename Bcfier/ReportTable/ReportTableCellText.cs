@@ -29,6 +29,8 @@ namespace Bcfier.ReportTable
           return row.GetText(ReportTableColumnKind.Title);
         case ReportTableColumnKind.Comments:
           return ReportTableCommentHelper.FormatForColumn(row.Issue, config, groups) ?? string.Empty;
+        case ReportTableColumnKind.CommentsAndSnapshot:
+          return ReportTableCommentsSnapshotHelper.FormatPlainText(row.Issue, config, groups) ?? string.Empty;
         case ReportTableColumnKind.CreationDate:
           return FormatCreationDate(row.Issue?.Topic, includeTimeInDates);
         case ReportTableColumnKind.ModifiedDate:

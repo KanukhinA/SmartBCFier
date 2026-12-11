@@ -5,6 +5,24 @@
 
 Формат близкий к [Keep a Changelog](https://keepachangelog.com/). Версии: `Major.Minor.Patch` (patch — обычные правки и улучшения).
 
+## [1.1.0] — 2026-12-11
+
+### Добавлено
+
+- `SmartBcfier.Open.exe` — открытие `.bcf` / `.bcfzip` из Проводника в запущенный Revit (IPC) или Windows Viewer.
+- Режим таблицы: колонки комментариев с охватом (все / пользователь / группа), «заголовок + снимок» и «описание + снимок», фильтр и сортировка по колонкам.
+- Раскладка таблицы сохраняется в BCF (`Documents/report-table.xml`); цвет строк протокола — в `custom-fields.xml`.
+
+### Изменено
+
+- Открытие и зум видов план / разрез / фасад в Revit.
+- Drop на уже открытую панель BCF (drop на холст убран — меньше подлагиваний мыши).
+- UI точек обзора / комментариев и путь картинок для снимков в таблице.
+
+### Сборка
+
+- `build/Package-Open.ps1`; установщик кладёт Open helper и ассоциации файлов.
+
 ## [1.0.26] — 2026-12-02
 
 ### Добавлено
@@ -56,6 +74,7 @@
 
 - Первый публичный релиз Smart BCFier (add-in Revit 2022 / 2023 / 2025 / 2026, Windows Viewer, установщик Setup).
 
+[1.1.0]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v1.1.0
 [1.0.26]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.26.0
 [1.0.25]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.25.0
 [1.0.24]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.24.0

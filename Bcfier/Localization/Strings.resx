@@ -174,7 +174,9 @@
   <data name="TableRowDeleteIssue" xml:space="preserve"><value>Delete issue</value></data>
   <data name="TableRowNumberHeader" xml:space="preserve"><value>No.</value></data>
   <data name="TableAddSnapshotLink" xml:space="preserve"><value>+ image</value></data>
+  <data name="TableAddCommentLink" xml:space="preserve"><value>+ comment</value></data>
   <data name="TableAddIssueLink" xml:space="preserve"><value>+ issue</value></data>
+  <data name="TableAddReportLink" xml:space="preserve"><value>+ report</value></data>
   <data name="TableAddCustomFieldsLink" xml:space="preserve"><value>+ additional fields</value></data>
   <data name="TableAddFileLink" xml:space="preserve"><value>+ file</value></data>
   <data name="TableAddUrlLink" xml:space="preserve"><value>+ URL</value></data>
@@ -427,7 +429,6 @@
   <data name="TableColumnFilterReset" xml:space="preserve"><value>Reset filter</value></data>
   <data name="TableColumnsTip" xml:space="preserve"><value>Choose and rename visible columns</value></data>
   <data name="TableColumnsTitle" xml:space="preserve"><value>Table columns</value></data>
-  <data name="TableColumnsHint" xml:space="preserve"><value>Select columns to show. Optional custom name overrides the default header. Choose text alignment per column. Reorder by drag-and-drop or Up / Down. Row numbers (#) are always first and centered.</value></data>
   <data name="TableColumnMoveUp" xml:space="preserve"><value>Up</value></data>
   <data name="TableColumnMoveDown" xml:space="preserve"><value>Down</value></data>
   <data name="TableColumnCustomName" xml:space="preserve"><value>Custom name</value></data>
@@ -455,6 +456,10 @@
   <data name="TableColGuid" xml:space="preserve"><value>GUID</value></data>
   <data name="TableColDescriptionAndSnapshot" xml:space="preserve"><value>Description + snapshot</value></data>
   <data name="TableColTitleAndSnapshot" xml:space="preserve"><value>Title + snapshot</value></data>
+  <data name="TableColCommentsAndSnapshot" xml:space="preserve"><value>Comments + snapshot</value></data>
+  <data name="TableCommentShowAuthor" xml:space="preserve"><value>Author</value></data>
+  <data name="TableCommentShowDate" xml:space="preserve"><value>Date</value></data>
+  <data name="TableCommentShowTime" xml:space="preserve"><value>Time</value></data>
   <data name="TableColLinks" xml:space="preserve"><value>Links</value></data>
   <data name="TableCommentUserColumn" xml:space="preserve"><value>Comments (user)</value></data>
   <data name="TableCommentGroupColumn" xml:space="preserve"><value>Comments (group)</value></data>

@@ -44,6 +44,36 @@ namespace Bcfier.Themes
     }
 
     /// <summary>
+    /// Двойной клик по приложенной картинке (viewpoint без камеры) — раскрыть изображение.
+    /// Снимки с камерой обрабатывает Command (OpenAssociatedView / OpenSnapshot).
+    /// </summary>
+    private void ViewpointImage_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+      if (e.ClickCount < 2)
+        return;
+
+      if (!(sender is FrameworkElement element))
+        return;
+
+      ViewPoint view = element is ICommandSource cmdSource
+        ? cmdSource.CommandParameter as ViewPoint
+        : null;
+      if (view == null && element.DataContext is ViewComment viewComment)
+        view = viewComment.Viewpoint;
+      if (view == null)
+        view = element.DataContext as ViewPoint;
+
+      if (view == null || view.HasCamera || !view.HasSnapshot)
+        return;
+
+      var target = FindAncestorElement<BcfierPanel>(element) ?? element;
+      if (Commands.OpenSnapshot.CanExecute(view, target))
+        Commands.OpenSnapshot.Execute(view, target);
+
+      e.Handled = true;
+    }
+
+    /// <summary>
     /// Enter sends; Shift+Enter inserts a new line.
     /// </summary>
     private void Compose_PreviewKeyDown(object sender, KeyEventArgs e)

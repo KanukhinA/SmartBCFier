@@ -18,7 +18,7 @@ In the UI the product appears as **BCF Issues** / **Замечания BCF**.
 | **Windows Viewer** | Edit BCF without Revit |
 | **BCF** | Read 1.0–3.0 · write 2.1 or 3.0 |
 | **Languages** | English, Russian |
-| **Version** | 1.0.26 |
+| **Version** | 1.1.0 |
 
 ---
 
@@ -56,7 +56,7 @@ What changed between releases: **[Changelog](CHANGELOG.md)**.
 
 ### Common (Revit & Viewer)
 
-- Create, open, save, merge `.bcf` / `.bcfzip`; drag-and-drop; multiple tabs
+- Create, open, save, merge `.bcf` / `.bcfzip`; open from Explorer into a chosen Revit; drag-and-drop onto the BCF panel; multiple tabs
 - Topics: status, type, priority, labels, assignee, due date, description
 - Viewpoints: snapshot, comments, component list; several snapshots per topic
 - Card view and **table** view; author / status lists; BCF write version

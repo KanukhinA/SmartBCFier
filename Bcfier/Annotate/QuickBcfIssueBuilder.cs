@@ -78,7 +78,7 @@ namespace Bcfier.Annotate
       return string.IsNullOrWhiteSpace(title) ? Loc.NewIssue : title.Trim();
     }
 
-    /// <summary>First 20 chars of annotation text, safe for a .bcf file name (no extension).</summary>
+    /// <summary>First 30 chars of annotation text, safe for a .bcf file name (no extension).</summary>
     public static string MakeSuggestedName(string rawText)
     {
       if (string.IsNullOrWhiteSpace(rawText))
@@ -88,8 +88,8 @@ namespace Bcfier.Annotate
       while (text.Contains("  "))
         text = text.Replace("  ", " ");
 
-      if (text.Length > 20)
-        text = text.Substring(0, 20).TrimEnd();
+      if (text.Length > 30)
+        text = text.Substring(0, 30).TrimEnd();
 
       foreach (char c in Path.GetInvalidFileNameChars())
         text = text.Replace(c, '_');

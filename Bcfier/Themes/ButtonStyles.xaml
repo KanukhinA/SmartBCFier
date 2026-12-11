@@ -96,7 +96,7 @@
     <Setter Property="MinWidth" Value="28" />
     <Setter Property="MinHeight" Value="28" />
     <Setter Property="Padding" Value="0" />
-    <Setter Property="Margin" Value="6,0,0,0" />
+    <Setter Property="Margin" Value="6,0,2,0" />
     <Setter Property="IconMargin" Value="1,0,0,0" />
     <Setter Property="IconColor" Value="{StaticResource SpBrush.OnPrimary}" />
     <Setter Property="Background" Value="{StaticResource SpBrush.Primary}" />
@@ -110,6 +110,7 @@
             Height="{TemplateBinding Height}"
             Background="{TemplateBinding Background}"
             CornerRadius="14"
+            ClipToBounds="False"
             SnapsToDevicePixels="True">
             <Viewbox
               Width="13"

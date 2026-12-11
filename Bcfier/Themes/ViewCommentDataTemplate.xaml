@@ -10,7 +10,6 @@
   <ResourceDictionary.MergedDictionaries>
     <ResourceDictionary Source="pack://application:,,,/Bcfier;component/Themes/Icons.xaml" />
     <ResourceDictionary Source="pack://application:,,,/Bcfier;component/Themes/ButtonStyles.xaml" />
-    <ResourceDictionary Source="pack://application:,,,/Bcfier;component/Themes/VisibilityAnimations.xaml" />
   </ResourceDictionary.MergedDictionaries>
   <valueConverters:MultiCommandConverter x:Key="MultiCommandConverter" />
   <valueConverters:DateConverter x:Key="DateConverter" />
@@ -110,10 +109,7 @@
               <DataTrigger Binding="{Binding Viewpoint}" Value="{x:Null}">
                 <Setter Property="Visibility" Value="Collapsed" />
               </DataTrigger>
-              <DataTrigger Binding="{Binding Viewpoint.SnapshotPath}" Value="{x:Null}">
-                <Setter Property="Visibility" Value="Collapsed" />
-              </DataTrigger>
-              <DataTrigger Binding="{Binding Viewpoint.SnapshotPath}" Value="">
+              <DataTrigger Binding="{Binding Viewpoint.HasSnapshot}" Value="False">
                 <Setter Property="Visibility" Value="Collapsed" />
               </DataTrigger>
             </Style.Triggers>
@@ -132,7 +128,7 @@
             <Style TargetType="DockPanel">
               <Setter Property="Visibility" Value="Visible" />
               <Style.Triggers>
-                <DataTrigger Binding="{Binding Viewpoint.SnapshotPath, Converter={StaticResource PathToImageConv}}" Value="{x:Null}">
+                <DataTrigger Binding="{Binding Viewpoint.HasSnapshot}" Value="False">
                   <Setter Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
               </Style.Triggers>
@@ -190,62 +186,54 @@
               ToolTip="{x:Static loc:Loc.EnlargeView}" />
           </WrapPanel>
         </DockPanel>
-        <Grid Grid.Row="1">
-          <!-- Revit: клик по снимку открывает ассоциированный вид (план/разрез) -->
-          <Button
-            Command="{x:Static data:Commands.OpenAssociatedView}"
-            CommandParameter="{Binding Viewpoint}"
-            Cursor="Hand"
-            ToolTip="{x:Static loc:Loc.OpenViewTip}"
-            Visibility="{Binding Source={x:Static data:BcfHostCapabilities.SupportsOpenViewInModel}, Converter={StaticResource BoolVisibConverter}}">
-            <Button.Template>
-              <ControlTemplate>
-                <!-- MaxHeight ограничивает кадр; Uniform вписывает снимок с полями, без обрезки -->
-                <Border
+        <Button
+          Grid.Row="1"
+          CommandParameter="{Binding Viewpoint}"
+          Cursor="Hand"
+          PreviewMouseLeftButtonDown="ViewpointImage_PreviewMouseLeftButtonDown">
+          <Button.Style>
+            <Style TargetType="Button">
+              <Setter Property="Command" Value="{x:Static data:Commands.OpenSnapshot}" />
+              <Setter Property="ToolTip" Value="{x:Static loc:Loc.EnlargeView}" />
+              <Style.Triggers>
+                <!-- Снимок с камерой в Revit: клик открывает вид (как раньше). -->
+                <MultiDataTrigger>
+                  <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding Source={x:Static data:BcfHostCapabilities.SupportsOpenViewInModel}}" Value="True" />
+                    <Condition Binding="{Binding Viewpoint.HasCamera}" Value="True" />
+                  </MultiDataTrigger.Conditions>
+                  <Setter Property="Command" Value="{x:Static data:Commands.OpenAssociatedView}" />
+                  <Setter Property="ToolTip" Value="{x:Static loc:Loc.OpenViewTip}" />
+                </MultiDataTrigger>
+                <!-- Приложенная картинка (без камеры): раскрытие по двойному клику. -->
+                <DataTrigger Binding="{Binding Viewpoint.HasCamera}" Value="False">
+                  <Setter Property="Command" Value="{x:Null}" />
+                  <Setter Property="ToolTip" Value="{x:Static loc:Loc.EnlargeView}" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Button.Style>
+          <Button.Template>
+            <ControlTemplate>
+              <!-- MaxHeight ограничивает кадр; Uniform вписывает снимок с полями, без обрезки -->
+              <Border
+                MaxHeight="340"
+                Background="{StaticResource SpBrush.Inset}"
+                ClipToBounds="True">
+                <Image
+                  Name="ViewpointImage"
+                  Margin="0"
                   MaxHeight="340"
-                  Background="{StaticResource SpBrush.Inset}"
-                  ClipToBounds="True">
-                  <Image
-                    Name="ViewpointImage"
-                    Margin="0"
-                    MaxHeight="340"
-                    HorizontalAlignment="Stretch"
-                    VerticalAlignment="Stretch"
-                    RenderOptions.BitmapScalingMode="HighQuality"
-                    Source="{Binding Viewpoint.SnapshotPath, Converter={StaticResource PathToImageConv}}"
-                    Stretch="Uniform"
-                    ToolTip="{Binding Guid}" />
-                </Border>
-              </ControlTemplate>
-            </Button.Template>
-          </Button>
-          <!-- Windows Viewer: клик по снимку открывает изображение -->
-          <Button
-            Command="data:Commands.OpenSnapshot"
-            CommandParameter="{Binding Viewpoint}"
-            Cursor="Hand"
-            ToolTip="{x:Static loc:Loc.EnlargeView}"
-            Visibility="{Binding Source={x:Static data:BcfHostCapabilities.SupportsOpenViewInModel}, Converter={StaticResource BoolVisibConverter}, ConverterParameter=opposite}">
-            <Button.Template>
-              <ControlTemplate>
-                <Border
-                  MaxHeight="340"
-                  Background="{StaticResource SpBrush.Inset}"
-                  ClipToBounds="True">
-                  <Image
-                    Margin="0"
-                    MaxHeight="340"
-                    HorizontalAlignment="Stretch"
-                    VerticalAlignment="Stretch"
-                    RenderOptions.BitmapScalingMode="HighQuality"
-                    Source="{Binding Viewpoint.SnapshotPath, Converter={StaticResource PathToImageConv}}"
-                    Stretch="Uniform"
-                    ToolTip="{Binding Guid}" />
-                </Border>
-              </ControlTemplate>
-            </Button.Template>
-          </Button>
-        </Grid>
+                  HorizontalAlignment="Stretch"
+                  VerticalAlignment="Stretch"
+                  RenderOptions.BitmapScalingMode="Linear"
+                  Source="{Binding Viewpoint.SnapshotPath, Converter={StaticResource PathToImageConv}, ConverterParameter=Detail}"
+                  Stretch="Uniform"
+                  ToolTip="{Binding Guid}" />
+              </Border>
+            </ControlTemplate>
+          </Button.Template>
+        </Button>
       </Grid>
       <!-- Выбранные компоненты viewpoint: список под снимком, раскрыт по умолчанию. -->
       <Expander
@@ -617,11 +605,12 @@
       <Border
         Grid.Row="3"
         Margin="8,4,8,6"
-        Padding="8,3,4,3"
+        Padding="8,4,8,4"
         Background="{StaticResource SpBrush.Field}"
         BorderBrush="{StaticResource SpBrush.Border}"
         BorderThickness="1"
         CornerRadius="{StaticResource AppRadius.Compose}"
+        ClipToBounds="False"
         VerticalAlignment="Bottom">
         <Grid>
           <Grid.ColumnDefinitions>
@@ -661,10 +650,5 @@
         </Grid>
       </Border>
     </Grid>
-    <DataTemplate.Triggers>
-      <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-        <BeginStoryboard Storyboard="{StaticResource FadeInStoryboard}" />
-      </EventTrigger>
-    </DataTemplate.Triggers>
   </DataTemplate>
 </ResourceDictionary>

@@ -480,7 +480,8 @@ namespace Bcfier.Bcf
                     bcffile.ReportLevelCustomFields.Add(field);
 
                 bcffile.DocumentSettings.CopyFrom(loaded.Document);
-                bcffile.HasCustomFields = loaded.HasAny;
+                // Превью Documents — только при наличии полей; оформление (RowColorBy) без полей не считаем.
+                bcffile.HasCustomFields = loaded.HasFields;
                 bcffile.CustomFieldsVisible = false;
             }
             catch (Exception ex)

@@ -206,17 +206,18 @@ namespace Bcfier.Revit.Entry
                 uidoc.ActiveView = orthoView;
               try { uidoc.RefreshActiveView(); } catch { /* не во всех версиях Revit */ }
 
-              // Рамка обрезки точнее FOV/ViewToWorldScale (типичный Solibri после perspective→ortho).
-              if (resolvedSectionBox != null)
+              // Снимок: зум по ViewToWorldScale. Section box только подрезает модель;
+              // зум к её габариту отдаляет кадр относительно screenshot.
+              // Запасной ZoomToBoundingBox — если масштаба камеры нет (типичный Solibri).
+              if (!TryZoomOrthogonalCamera(
+                    uidoc,
+                    orthoView,
+                    orthoOrient,
+                    viewpoint.OrthogonalCamera,
+                    zoom)
+                  && resolvedSectionBox != null)
               {
                 ZoomToBoundingBox(uidoc, orthoView, resolvedSectionBox);
-              }
-              else
-              {
-                double x = zoom;
-                XYZ m_xyzTl = orthoView.Origin.Add(orthoView.UpDirection.Multiply(x)).Subtract(orthoView.RightDirection.Multiply(x));
-                XYZ m_xyzBr = orthoView.Origin.Subtract(orthoView.UpDirection.Multiply(x)).Add(orthoView.RightDirection.Multiply(x));
-                SheetCameraZoom.ZoomUiView(uidoc, orthoView.Id, m_xyzTl, m_xyzBr);
               }
 
               if (applyVisibilityIsolation
@@ -426,8 +427,8 @@ namespace Bcfier.Revit.Entry
       if (!TryFindSheetView(doc, sheetCamera, out View sheetView))
         return false;
 
-      uidoc.ActiveView = sheetView;
-      try { uidoc.RefreshActiveView(); } catch { /* не во всех версиях Revit */ }
+      if (!TryActivateView(uidoc, sheetView))
+        return false;
 
       bool zoomed = false;
       if (HasValidSheetZoomCorners(sheetCamera))
@@ -454,6 +455,60 @@ namespace Bcfier.Revit.Entry
     }
 
     /// <summary>
+    /// Делает вид активным. Системные/internal виды Revit отклоняет —
+    /// тогда false, чтобы открыть Ortho/план/разрез по запасной стратегии.
+    /// </summary>
+    private static bool TryActivateView(UIDocument uidoc, View view)
+    {
+      if (uidoc == null || !CanActivateView(view))
+        return false;
+
+      try
+      {
+        if (uidoc.ActiveView == null || uidoc.ActiveView.Id != view.Id)
+          uidoc.ActiveView = view;
+        try { uidoc.RefreshActiveView(); } catch { /* не во всех версиях Revit */ }
+        return true;
+      }
+      catch (Autodesk.Revit.Exceptions.ArgumentException)
+      {
+        // «Cannot make an internal view active» и др. ArgumentException API.
+        return false;
+      }
+      catch (InvalidOperationException)
+      {
+        return false;
+      }
+    }
+
+    /// <summary>
+    /// Вид можно сделать ActiveView: не шаблон и не системный/internal.
+    /// </summary>
+    private static bool CanActivateView(View view)
+    {
+      if (view == null || view.IsTemplate)
+        return false;
+
+      switch (view.ViewType)
+      {
+        case ViewType.Internal:
+        case ViewType.ProjectBrowser:
+        case ViewType.SystemBrowser:
+        case ViewType.Undefined:
+          return false;
+      }
+
+      try
+      {
+        return view.CanBePrinted;
+      }
+      catch
+      {
+        return false;
+      }
+    }
+
+    /// <summary>
     /// Ищет вид по SheetCamera: Id+имя, иначе имя, иначе Id только если имя пустое.
     /// Для разреза/фасада имя без Id не принимаем — в другой модели часты
     /// одноимённые фасады («Север»), нужен временный разрез как у ViewKind=Section.
@@ -475,7 +530,7 @@ namespace Bcfier.Revit.Entry
 
       foreach (View view in new FilteredElementCollector(doc).OfClass(typeof(View)).Cast<View>())
       {
-        if (view == null || view.IsTemplate)
+        if (!CanActivateView(view))
           continue;
 
         int viewId = view.Id.GetValue();
@@ -674,6 +729,44 @@ namespace Bcfier.Revit.Entry
       {
         // ignore invalid point
       }
+    }
+
+    /// <summary>
+    /// Зум орто-камеры: центр = EyePosition после SetOrientation,
+    /// полувысота = ViewToWorldScale, ширина — по AspectRatio если есть.
+    /// </summary>
+    private static bool TryZoomOrthogonalCamera(
+      UIDocument uidoc,
+      View3D view3D,
+      ViewOrientation3D orientation,
+      OrthogonalCamera camera,
+      double halfHeightFeet)
+    {
+      if (uidoc == null || view3D == null || halfHeightFeet < 1e-6 || double.IsNaN(halfHeightFeet))
+        return false;
+
+      XYZ center = orientation?.EyePosition
+        ?? view3D.GetOrientation()?.EyePosition
+        ?? view3D.Origin;
+      if (center == null)
+        return false;
+
+      XYZ up = view3D.UpDirection;
+      XYZ right = view3D.RightDirection;
+      if (up == null || right == null || up.IsZeroLength() || right.IsZeroLength())
+        return false;
+
+      up = up.Normalize();
+      right = right.Normalize();
+
+      double aspect = 1.0;
+      if (camera != null && camera.AspectRatioSpecified && camera.AspectRatio > 0.05)
+        aspect = camera.AspectRatio;
+
+      double halfWidthFeet = halfHeightFeet * aspect;
+      XYZ topLeft = center.Add(up.Multiply(halfHeightFeet)).Subtract(right.Multiply(halfWidthFeet));
+      XYZ bottomRight = center.Subtract(up.Multiply(halfHeightFeet)).Add(right.Multiply(halfWidthFeet));
+      return SheetCameraZoom.ZoomUiView(uidoc, view3D.Id, topLeft, bottomRight);
     }
 
     /// <summary>

@@ -43,7 +43,10 @@ namespace Bcfier.ReportTable
         TextAlign = source.TextAlign,
         CommentScope = source.CommentScope,
         CommentUser = source.CommentUser ?? string.Empty,
-        CommentGroupId = source.CommentGroupId ?? string.Empty
+        CommentGroupId = source.CommentGroupId ?? string.Empty,
+        ShowCommentAuthor = source.ShowCommentAuthor,
+        ShowCommentDate = source.ShowCommentDate,
+        ShowCommentTime = source.ShowCommentTime
       };
       copy.EnsureId();
       return copy;

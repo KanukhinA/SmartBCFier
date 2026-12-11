@@ -384,7 +384,8 @@ namespace Bcfier.Bcf
                     BcfIssueHelper.SyncLabelsToTopic(issue.Topic);
 
                 string name = BcfFileNaming.WithDateIfDefault(bcffile.Filename);
-                string filename = SaveBcfDialog(name);
+                string initialDir = TryGetExistingDirectory(bcffile.Fullname);
+                string filename = SaveBcfDialog(name, initialDir);
                 if (string.IsNullOrWhiteSpace(filename))
                     return false;
 
@@ -469,7 +470,7 @@ namespace Bcfier.Bcf
             }
         }
 
-        private static string SaveBcfDialog(string filename)
+        private static string SaveBcfDialog(string filename, string initialDirectory = null)
         {
             var saveFileDialog = new Microsoft.Win32.SaveFileDialog
             {
@@ -479,7 +480,20 @@ namespace Bcfier.Bcf
                 Filter = Loc.Get("OpenBcfFilter")
             };
 
+            if (!string.IsNullOrWhiteSpace(initialDirectory))
+                saveFileDialog.InitialDirectory = initialDirectory;
+
             return saveFileDialog.ShowDialog() == true ? saveFileDialog.FileName : string.Empty;
+        }
+
+        /// <summary>Каталог файла, если путь задан и папка существует.</summary>
+        private static string TryGetExistingDirectory(string filePath)
+        {
+            if (string.IsNullOrWhiteSpace(filePath))
+                return null;
+
+            string folder = Path.GetDirectoryName(filePath);
+            return !string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder) ? folder : null;
         }
 
         [field: NonSerialized]

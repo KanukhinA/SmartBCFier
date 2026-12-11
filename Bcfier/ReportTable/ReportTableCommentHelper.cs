@@ -14,7 +14,7 @@ namespace Bcfier.ReportTable
       ReportTableColumnConfig config,
       IEnumerable<ReportTableUserGroup> groups)
     {
-      if (config == null || config.Kind != ReportTableColumnKind.Comments)
+      if (config == null || !config.IsCommentColumn)
         return Array.Empty<string>();
 
       switch (config.CommentScope)
@@ -41,14 +41,19 @@ namespace Bcfier.ReportTable
       ReportTableColumnConfig config,
       IEnumerable<ReportTableUserGroup> groups)
     {
-      if (config == null || config.Kind != ReportTableColumnKind.Comments)
-        return false;
-      if (config.CommentScope == ReportTableCommentScope.All)
+      if (config == null
+          || (config.Kind != ReportTableColumnKind.Comments
+              && config.Kind != ReportTableColumnKind.CommentsAndSnapshot))
         return false;
 
       string current = BcfAuthorContext.ResolveAuthor();
       if (string.IsNullOrWhiteSpace(current))
         return false;
+
+      // All — любая колонка комментариев: текущий автор может писать.
+      // User/Group — только если автор входит в фильтр колонки.
+      if (config.CommentScope == ReportTableCommentScope.All)
+        return true;
 
       IReadOnlyList<string> authors = GetAuthors(config, groups);
       if (authors == null || authors.Count == 0)
@@ -90,29 +95,30 @@ namespace Bcfier.ReportTable
       var sb = new StringBuilder();
       foreach (Comment comment in FilterComments(issue, config, groups))
       {
-        if (string.IsNullOrWhiteSpace(comment.Comment1))
+        string line = ReportTableCommentsSnapshotHelper.FormatCommentLine(comment, config);
+        if (string.IsNullOrWhiteSpace(line))
           continue;
         if (sb.Length > 0)
           sb.AppendLine();
-
-        string author = string.IsNullOrWhiteSpace(comment.Author) ? "?" : comment.Author.Trim();
-        sb.Append(author);
-        sb.Append(": ");
-        sb.Append(comment.Comment1.Trim());
+        sb.Append(line);
       }
 
       return sb.ToString();
     }
 
-    public static Comment CreateComment(string text)
+    public static Comment CreateComment(string text, string viewpointGuid = null)
     {
+      string guid = string.IsNullOrWhiteSpace(viewpointGuid)
+        ? string.Empty
+        : viewpointGuid.Trim();
+
       return new Comment
       {
         Guid = Guid.NewGuid().ToString(),
         Comment1 = (text ?? string.Empty).Trim(),
         Date = DateTime.Now,
         Author = BcfAuthorContext.ResolveAuthor(),
-        Viewpoint = new CommentViewpoint { Guid = string.Empty }
+        Viewpoint = new CommentViewpoint { Guid = guid }
       };
     }
   }

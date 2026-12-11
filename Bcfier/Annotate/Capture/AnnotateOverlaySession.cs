@@ -189,7 +189,7 @@ namespace Bcfier.Annotate.Capture
 
     public AnnotateSaveDestination Destination { get; }
     public BitmapSource Image { get; }
-    /// <summary>First ~20 chars from annotation text for BCF auto-naming, or null.</summary>
+    /// <summary>First ~30 chars from annotation text for BCF auto-naming, or null.</summary>
     public string SuggestedName { get; }
 
     public static AnnotateOverlayResult Cancelled() =>

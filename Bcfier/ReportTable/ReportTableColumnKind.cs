@@ -22,6 +22,7 @@ namespace Bcfier.ReportTable
     DescriptionAndSnapshot,
     TitleAndSnapshot,
     Comments,
+    CommentsAndSnapshot,
     Links
   }
 }

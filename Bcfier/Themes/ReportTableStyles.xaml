@@ -258,7 +258,10 @@
     <Setter Property="IsReadOnly" Value="True" />
     <Setter Property="AutoGenerateColumns" Value="False" />
     <Setter Property="EnableRowVirtualization" Value="True" />
-    <Setter Property="EnableColumnVirtualization" Value="True" />
+    <!-- Column virtualization + Star-ресайз дают рывки ширины; колонок обычно мало. -->
+    <Setter Property="EnableColumnVirtualization" Value="False" />
+    <!-- Попиксельный скролл (не по целой строке), виртуализация остаётся -->
+    <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
     <Setter Property="FontFamily" Value="{StaticResource SpFont.Ui}" />
     <Setter Property="FontSize" Value="12.5" />
     <Setter Property="MinRowHeight" Value="36" />

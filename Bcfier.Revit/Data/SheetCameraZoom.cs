@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
@@ -101,14 +102,19 @@ namespace Bcfier.Revit.Data
       if (halfMeters < 0.05 || double.IsNaN(halfMeters))
         halfMeters = 5.0;
 
-      double half = halfMeters.ToFeet();
+      double halfHeight = halfMeters.ToFeet();
+      double aspect = camera.AspectRatioSpecified && camera.AspectRatio > 0.05
+        ? camera.AspectRatio
+        : 1.0;
+      double halfWidth = halfHeight * aspect;
+
       XYZ center = ProjectOntoViewPlane(view, eye);
       XYZ topLeft = center
-        .Add(view.UpDirection.Multiply(half))
-        .Subtract(view.RightDirection.Multiply(half));
+        .Add(view.UpDirection.Multiply(halfHeight))
+        .Subtract(view.RightDirection.Multiply(halfWidth));
       XYZ bottomRight = center
-        .Subtract(view.UpDirection.Multiply(half))
-        .Add(view.RightDirection.Multiply(half));
+        .Subtract(view.UpDirection.Multiply(halfHeight))
+        .Add(view.RightDirection.Multiply(halfWidth));
 
       return ZoomUiView(uidoc, view.Id, topLeft, bottomRight);
     }
@@ -143,19 +149,18 @@ namespace Bcfier.Revit.Data
     }
 
     /// <summary>
-    /// Зум вкладки вида. Сразу и ещё раз на ближайшем Idling:
-    /// после смены ActiveView UIView часто ещё нет, а первый ZoomAndCenterRectangle игнорируется.
+    /// Зум вкладки вида. Сразу; Idling только если UIView ещё не готов
+    /// (после ActiveView, особенно Revit 2026).
     /// </summary>
     public static bool ZoomUiView(UIDocument uidoc, ElementId viewId, XYZ topLeft, XYZ bottomRight)
     {
       if (uidoc == null || viewId == null || topLeft == null || bottomRight == null)
         return false;
 
-      bool applied = TryZoomNow(uidoc, viewId, topLeft, bottomRight);
-      if (ScheduleDeferredZoom(uidoc, viewId, topLeft, bottomRight))
+      if (TryZoomNow(uidoc, viewId, topLeft, bottomRight))
         return true;
 
-      return applied;
+      return ScheduleDeferredZoom(uidoc, viewId, topLeft, bottomRight);
     }
 
     private static bool TryZoomNow(UIDocument uidoc, ElementId viewId, XYZ topLeft, XYZ bottomRight)
@@ -164,9 +169,71 @@ namespace Bcfier.Revit.Data
       if (uiView == null)
         return false;
 
-      uiView.ZoomAndCenterRectangle(topLeft, bottomRight);
-      uiView.ZoomAndCenterRectangle(topLeft, bottomRight);
-      return true;
+      try
+      {
+        uiView.ZoomAndCenterRectangle(topLeft, bottomRight);
+      }
+      catch
+      {
+        return false;
+      }
+
+      View view = uidoc.Document?.GetElement(viewId) as View;
+      return ZoomMatchesTarget(uiView, view, topLeft, bottomRight);
+    }
+
+    /// <summary>
+    /// UIView принял зум: лимитирующая ось (высота или ширина) близка к целевой.
+    /// Сравнение диагоналей нельзя — в широком окне видимая область шире квадрата цели.
+    /// </summary>
+    private static bool ZoomMatchesTarget(UIView uiView, View view, XYZ topLeft, XYZ bottomRight)
+    {
+      if (uiView == null || topLeft == null || bottomRight == null)
+        return false;
+
+      IList<XYZ> corners;
+      try
+      {
+        corners = uiView.GetZoomCorners();
+      }
+      catch
+      {
+        return false;
+      }
+
+      if (corners == null || corners.Count < 2 || corners[0] == null || corners[1] == null)
+        return false;
+
+      XYZ up = view?.UpDirection;
+      XYZ right = view?.RightDirection;
+      if (up == null || right == null || up.IsZeroLength() || right.IsZeroLength())
+      {
+        double targetDiag = topLeft.DistanceTo(bottomRight);
+        double actualDiag = corners[0].DistanceTo(corners[1]);
+        if (targetDiag < 1e-6 || actualDiag < 1e-6)
+          return false;
+        double diagRatio = actualDiag / targetDiag;
+        return diagRatio > 0.65 && diagRatio < 1.6;
+      }
+
+      up = up.Normalize();
+      right = right.Normalize();
+      XYZ targetDelta = topLeft.Subtract(bottomRight);
+      XYZ actualDelta = corners[0].Subtract(corners[1]);
+
+      double targetH = Math.Abs(targetDelta.DotProduct(up));
+      double targetW = Math.Abs(targetDelta.DotProduct(right));
+      double actualH = Math.Abs(actualDelta.DotProduct(up));
+      double actualW = Math.Abs(actualDelta.DotProduct(right));
+      if (targetH < 1e-6 && targetW < 1e-6)
+        return false;
+      if (actualH < 1e-6 && actualW < 1e-6)
+        return false;
+
+      double hRatio = targetH > 1e-6 ? actualH / targetH : double.MaxValue;
+      double wRatio = targetW > 1e-6 ? actualW / targetW : double.MaxValue;
+      double limiting = Math.Min(hRatio, wRatio);
+      return limiting > 0.75 && limiting < 1.3;
     }
 
     private static bool ScheduleDeferredZoom(
@@ -179,7 +246,7 @@ namespace Bcfier.Revit.Data
       if (app == null)
         return false;
 
-      // Фасад/разрез: UIView может появиться не на первом Idling после смены ActiveView.
+      // После ActiveView UIView может стабилизироваться не на первом Idling (Revit 2026).
       int remainingAttempts = 4;
       EventHandler<IdlingEventArgs> handler = null;
       handler = (sender, args) =>

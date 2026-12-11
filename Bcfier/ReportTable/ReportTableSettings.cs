@@ -41,7 +41,8 @@ namespace Bcfier.ReportTable
       ReportTableColumnKind.Snapshot,
       ReportTableColumnKind.Description,
       ReportTableColumnKind.Links,
-      ReportTableColumnKind.Comments
+      ReportTableColumnKind.Comments,
+      ReportTableColumnKind.CommentsAndSnapshot
     };
 
     private static readonly HashSet<ReportTableColumnKind> DefaultVisible =
@@ -132,22 +133,7 @@ namespace Bcfier.ReportTable
 
       var dto = stored
         .Where(c => c != null)
-        .Select(c =>
-        {
-          c.EnsureId();
-          return new ColumnDto
-          {
-            Id = c.Id,
-            Kind = c.Kind.ToString(),
-            Visible = c.Visible,
-            DisplayName = c.DisplayName ?? string.Empty,
-            Order = c.Order,
-            TextAlign = c.TextAlign.ToString(),
-            CommentScope = c.CommentScope.ToString(),
-            CommentUser = c.CommentUser ?? string.Empty,
-            CommentGroupId = c.CommentGroupId ?? string.Empty
-          };
-        })
+        .Select(ToDto)
         .ToList();
 
       return dto.Count > 0 ? MergeWithDefaults(dto) : CreateDefaults();
@@ -160,25 +146,30 @@ namespace Bcfier.ReportTable
 
       var dto = columns
         .OrderBy(c => c.Order)
-        .Select(c =>
-        {
-          c.EnsureId();
-          return new ColumnDto
-          {
-            Id = c.Id,
-            Kind = c.Kind.ToString(),
-            Visible = c.Visible,
-            DisplayName = c.DisplayName ?? string.Empty,
-            Order = c.Order,
-            TextAlign = c.TextAlign.ToString(),
-            CommentScope = c.CommentScope.ToString(),
-            CommentUser = c.CommentUser ?? string.Empty,
-            CommentGroupId = c.CommentGroupId ?? string.Empty
-          };
-        })
+        .Select(ToDto)
         .ToList();
 
       UserSettings.Set(ColumnsKey, JsonConvert.SerializeObject(dto));
+    }
+
+    private static ColumnDto ToDto(ReportTableColumnConfig c)
+    {
+      c.EnsureId();
+      return new ColumnDto
+      {
+        Id = c.Id,
+        Kind = c.Kind.ToString(),
+        Visible = c.Visible,
+        DisplayName = c.DisplayName ?? string.Empty,
+        Order = c.Order,
+        TextAlign = c.TextAlign.ToString(),
+        CommentScope = c.CommentScope.ToString(),
+        CommentUser = c.CommentUser ?? string.Empty,
+        CommentGroupId = c.CommentGroupId ?? string.Empty,
+        ShowCommentAuthor = c.ShowCommentAuthor,
+        ShowCommentDate = c.ShowCommentDate,
+        ShowCommentTime = c.ShowCommentTime
+      };
     }
 
     private static List<ReportTableColumnConfig> CreateDefaults()
@@ -194,7 +185,10 @@ namespace Bcfier.ReportTable
           Visible = DefaultVisible.Contains(kind),
           DisplayName = string.Empty,
           TextAlign = ReportTableTextAlign.Left,
-          CommentScope = ReportTableCommentScope.All
+          CommentScope = ReportTableCommentScope.All,
+          ShowCommentAuthor = true,
+          ShowCommentDate = true,
+          ShowCommentTime = false
         };
         config.EnsureId();
         list.Add(config);
@@ -205,77 +199,83 @@ namespace Bcfier.ReportTable
 
     private static List<ReportTableColumnConfig> MergeWithDefaults(List<ColumnDto> stored)
     {
-      var nonCommentStored = new Dictionary<ReportTableColumnKind, ColumnDto>();
-      var commentStored = new List<ColumnDto>();
-
-      foreach (ColumnDto item in stored)
-      {
-        if (!Enum.TryParse(item.Kind, true, out ReportTableColumnKind kind))
-          continue;
-
-        if (kind == ReportTableColumnKind.Comments)
-          commentStored.Add(item);
-        else
-          nonCommentStored[kind] = item;
-      }
+      // Сохраняем пользовательский Order: идём по сохранённому списку, а не по DefaultOrder.
+      var orderedStored = stored
+        .Select((dto, index) => new { dto, index })
+        .Where(x => x.dto != null && Enum.TryParse(x.dto.Kind, true, out ReportTableColumnKind _))
+        .OrderBy(x => x.dto.Order)
+        .ThenBy(x => x.index)
+        .ToList();
 
       var result = new List<ReportTableColumnConfig>();
-      int order = 0;
+      var presentNonComment = new HashSet<ReportTableColumnKind>();
+      bool hasComments = false;
 
+      foreach (var item in orderedStored)
+      {
+        Enum.TryParse(item.dto.Kind, true, out ReportTableColumnKind kind);
+
+        if (kind == ReportTableColumnKind.Comments)
+        {
+          hasComments = true;
+          result.Add(FromDto(kind, item.dto, result.Count));
+          continue;
+        }
+
+        if (!presentNonComment.Add(kind))
+          continue;
+
+        result.Add(FromDto(kind, item.dto, result.Count));
+      }
+
+      // Новые kinds из DefaultOrder, которых ещё нет в сохранённом — в конец, в дефолтном порядке.
       foreach (ReportTableColumnKind kind in DefaultOrder)
       {
         if (kind == ReportTableColumnKind.Comments)
-          continue;
+        {
+          if (hasComments)
+            continue;
 
-        if (nonCommentStored.TryGetValue(kind, out ColumnDto dto))
-        {
-          result.Add(FromDto(kind, dto, order++));
-          nonCommentStored.Remove(kind);
-        }
-        else
-        {
-          var config = new ReportTableColumnConfig
+          var allComments = new ReportTableColumnConfig
           {
-            Kind = kind,
-            Visible = DefaultVisible.Contains(kind),
+            Kind = ReportTableColumnKind.Comments,
+            Visible = false,
             DisplayName = string.Empty,
-            Order = order++,
+            Order = result.Count,
             TextAlign = ReportTableTextAlign.Left,
-            CommentScope = ReportTableCommentScope.All
+            CommentScope = ReportTableCommentScope.All,
+            ShowCommentAuthor = true,
+            ShowCommentDate = true,
+            ShowCommentTime = false
           };
-          config.EnsureId();
-          result.Add(config);
+          allComments.EnsureId();
+          result.Add(allComments);
+          hasComments = true;
+          continue;
         }
-      }
 
-      if (commentStored.Count == 0)
-      {
-        var allComments = new ReportTableColumnConfig
+        if (presentNonComment.Contains(kind))
+          continue;
+
+        var config = new ReportTableColumnConfig
         {
-          Kind = ReportTableColumnKind.Comments,
-          Visible = false,
+          Kind = kind,
+          Visible = DefaultVisible.Contains(kind),
           DisplayName = string.Empty,
-          Order = order++,
+          Order = result.Count,
           TextAlign = ReportTableTextAlign.Left,
-          CommentScope = ReportTableCommentScope.All
+          CommentScope = ReportTableCommentScope.All,
+          ShowCommentAuthor = true,
+          ShowCommentDate = true,
+          ShowCommentTime = false
         };
-        allComments.EnsureId();
-        result.Add(allComments);
-      }
-      else
-      {
-        foreach (ColumnDto dto in commentStored.OrderBy(x => x.Order))
-          result.Add(FromDto(ReportTableColumnKind.Comments, dto, order++));
+        config.EnsureId();
+        result.Add(config);
+        presentNonComment.Add(kind);
       }
 
-      foreach (ColumnDto orphan in nonCommentStored.Values.OrderBy(x => x.Order))
-      {
-        if (!Enum.TryParse(orphan.Kind, true, out ReportTableColumnKind kind))
-          continue;
-        if (kind == ReportTableColumnKind.Comments)
-          continue;
-        result.Add(FromDto(kind, orphan, order++));
-      }
+      for (int i = 0; i < result.Count; i++)
+        result[i].Order = i;
 
       return result;
     }
@@ -290,6 +290,9 @@ namespace Bcfier.ReportTable
       if (!string.IsNullOrWhiteSpace(dto.CommentScope))
         Enum.TryParse(dto.CommentScope, true, out scope);
 
+      bool isCommentKind = kind == ReportTableColumnKind.Comments
+        || kind == ReportTableColumnKind.CommentsAndSnapshot;
+
       var config = new ReportTableColumnConfig
       {
         Id = string.IsNullOrWhiteSpace(dto.Id) ? null : dto.Id,
@@ -298,9 +301,12 @@ namespace Bcfier.ReportTable
         DisplayName = dto.DisplayName ?? string.Empty,
         Order = order,
         TextAlign = align,
-        CommentScope = kind == ReportTableColumnKind.Comments ? scope : ReportTableCommentScope.All,
+        CommentScope = isCommentKind ? scope : ReportTableCommentScope.All,
         CommentUser = dto.CommentUser ?? string.Empty,
-        CommentGroupId = dto.CommentGroupId ?? string.Empty
+        CommentGroupId = dto.CommentGroupId ?? string.Empty,
+        ShowCommentAuthor = dto.ShowCommentAuthor ?? true,
+        ShowCommentDate = dto.ShowCommentDate ?? true,
+        ShowCommentTime = dto.ShowCommentTime ?? false
       };
       config.EnsureId();
       return config;
@@ -317,6 +323,9 @@ namespace Bcfier.ReportTable
       public string CommentScope { get; set; }
       public string CommentUser { get; set; }
       public string CommentGroupId { get; set; }
+      public bool? ShowCommentAuthor { get; set; }
+      public bool? ShowCommentDate { get; set; }
+      public bool? ShowCommentTime { get; set; }
     }
   }
 }

@@ -43,6 +43,7 @@ Output: `dist\Win\BCFier.Win.exe`.
 
 ```text
 build/Package-Standalone.ps1   # per-year ZIP + folder under dist\
+build/Package-Open.ps1         # SmartBcfier.Open.exe → dist/Open\ (Explorer → Revit IPC)
 build/Build-Installer.ps1      # InnoSetup → SmartBCFier-*-Setup.exe
 ```
 

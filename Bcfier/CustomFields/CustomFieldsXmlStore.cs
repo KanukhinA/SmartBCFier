@@ -369,6 +369,12 @@ namespace Bcfier.CustomFields
 
     public List<string> Warnings { get; } = new List<string>();
 
-    public bool HasAny => ReportLevel.Count > 0;
+    /// <summary>Есть пользовательские поля отчёта (для превью HasCustomFields).</summary>
+    public bool HasFields => ReportLevel.Count > 0;
+
+    /// <summary>
+    /// Есть поля или недефолтное оформление (в т.ч. только RowColorBy / шапка).
+    /// </summary>
+    public bool HasAny => HasFields || !Document.IsDefault;
   }
 }

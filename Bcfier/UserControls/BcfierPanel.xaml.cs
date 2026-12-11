@@ -229,7 +229,16 @@ namespace Bcfier.UserControls
         : TryFindResource("SpBrush.Accent") as System.Windows.Media.Brush;
 
       if (tableMode)
+      {
         TablePanel.RefreshRows();
+      }
+      else if (_bcf.SelectedReportIndex >= 0
+               && _bcf.SelectedReportIndex < _bcf.BcfFiles.Count
+               && BcfTabControl.SelectedIndex != _bcf.SelectedReportIndex)
+      {
+        // Вернуть выбор вкладки из контейнера — TabControl мог остаться на -1, пока был скрыт.
+        BcfTabControl.SelectedIndex = _bcf.SelectedReportIndex;
+      }
 
       UpdateEmptyHintVisibility();
     }
@@ -647,16 +656,25 @@ namespace Bcfier.UserControls
     {
       try
       {
-
+        // В табличном режиме TabControl скрыт: SelectedBcf() берёт SelectedReportIndex.
+        // Без открытого отчёта «+ замечание» создаёт новый BCF (как импорт Excel).
         if (SelectedBcf() == null)
-          return;
+        {
+          if (_bcf.BcfFiles == null || _bcf.BcfFiles.Count == 0)
+            _bcf.NewFile();
+          if (SelectedBcf() == null)
+            return;
+        }
+
+        BcfFile bcf = SelectedBcf();
         var issue = new Markup(DateTime.UtcNow);
         BcfIssueHelper.InitializeNewIssue(issue, BcfAuthorContext.ResolveAuthor());
-        BcfIssueHelper.ApplyUniqueTitle(issue.Topic, SelectedBcf().Issues);
-        SelectedBcf().Issues.Add(issue);
-        SelectedBcf().SelectedIssue = issue;
+        BcfIssueHelper.ApplyUniqueTitle(issue.Topic, bcf.Issues);
+        bcf.Issues.Add(issue);
+        bcf.SelectedIssue = issue;
         _bcf.UpdateDropdowns();
-
+        if (_isTableMode)
+          TablePanel.RefreshRows();
       }
       catch (System.Exception ex1)
       {
@@ -1690,24 +1708,30 @@ namespace Bcfier.UserControls
 
     /// <summary>
     /// Читает BCF-файлы в фоне и добавляет их в UI только после завершения разбора.
+    /// Фон — ConfigureAwait(false); UI — явно через Dispatcher (drop/ExternalEvent
+    /// иначе могли навсегда оставить оверлей «Чтение BCF…»).
     /// </summary>
     private async Task OpenBcfFilesAsync(IEnumerable<string> paths)
     {
+      List<string> validPaths = paths?
+        .Where(path => !string.IsNullOrWhiteSpace(path) && File.Exists(path))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+      if (validPaths == null || validPaths.Count == 0)
+        return;
+
       try
       {
-        List<string> validPaths = paths?
-          .Where(path => !string.IsNullOrWhiteSpace(path) && File.Exists(path))
-          .Distinct(StringComparer.OrdinalIgnoreCase)
-          .ToList();
+        await RunOnUiAsync(() =>
+        {
+          ShowLoadingOverlay("Загрузка BCF...");
+          UpdateLoadingOverlayMessage("Чтение BCF…");
+        }).ConfigureAwait(false);
 
-        if (validPaths == null || validPaths.Count == 0)
-          return;
-
-        ShowLoadingOverlay("Загрузка BCF...");
-        UpdateLoadingOverlayMessage("Чтение BCF…");
-
-        var uiSw = System.Diagnostics.Stopwatch.StartNew();
+        var uiSw = Stopwatch.StartNew();
         Debug.WriteLine("[BCFier-UI] before Task.Run: " + uiSw.ElapsedMilliseconds + "ms");
+        LogOpen("start files=" + validPaths.Count);
 
         // Отдельный поток: не Task.Run на пуле Revit — иначе редкие зависания Zip/IO.
         var loadResult = await Task.Factory.StartNew(() =>
@@ -1718,79 +1742,116 @@ namespace Bcfier.UserControls
           {
             try
             {
+              LogOpen("open " + path);
               BcfFile file = BcfReader.Open(path);
               if (file != null)
                 result.Add(file);
+              LogOpen("open done " + Path.GetFileName(path));
             }
             catch (Exception ex)
             {
               errors.Add(Path.GetFileName(path) + ": " + (ex.InnerException?.Message ?? ex.Message));
+              LogOpen("open fail " + Path.GetFileName(path) + ": " + ex.Message);
             }
           }
 
           return new { Files = result, Errors = errors };
         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)
-          .ConfigureAwait(true);
-
-        List<BcfFile> loadedFiles = loadResult.Files;
+          .ConfigureAwait(false);
 
         Debug.WriteLine("[BCFier-UI] Task.Run done: " + uiSw.ElapsedMilliseconds + "ms");
-        UpdateLoadingOverlayMessage("Добавление замечаний в интерфейс...");
-        await Task.Yield();
+        LogOpen("read done ms=" + uiSw.ElapsedMilliseconds + " files=" + loadResult.Files.Count);
 
-        foreach (BcfFile loadedFile in loadedFiles)
+        await RunOnUiAsync(() =>
         {
-          try
-          {
-            _bcf.AddOpenedFile(loadedFile);
-            if (loadedFile.HasCustomFields)
-            {
-              var preview = new CustomFieldsPreviewWindow(loadedFile)
-              {
-                Owner = Window.GetWindow(this)
-              };
-              preview.ShowDialog();
-              loadedFile.CustomFieldsVisible = preview.ShowCustomFields;
-            }
+          UpdateLoadingOverlayMessage("Добавление замечаний в интерфейс...");
 
-            if (loadedFile.ReadWarnings != null && loadedFile.ReadWarnings.Count > 0)
+          foreach (BcfFile loadedFile in loadResult.Files)
+          {
+            try
+            {
+              _bcf.AddOpenedFile(loadedFile);
+              if (loadedFile.HasCustomFields)
+              {
+                var preview = new CustomFieldsPreviewWindow(loadedFile)
+                {
+                  Owner = Window.GetWindow(this)
+                };
+                preview.ShowDialog();
+                loadedFile.CustomFieldsVisible = preview.ShowCustomFields;
+              }
+
+              if (loadedFile.ReadWarnings != null && loadedFile.ReadWarnings.Count > 0)
+              {
+                loadResult.Errors.Add(
+                  loadedFile.Filename + ":\n" + string.Join("\n", loadedFile.ReadWarnings));
+              }
+            }
+            catch (Exception ex)
             {
               loadResult.Errors.Add(
-                loadedFile.Filename + ":\n" + string.Join("\n", loadedFile.ReadWarnings));
+                (loadedFile.Filename ?? "BCF") + ": " + (ex.InnerException?.Message ?? ex.Message));
             }
           }
-          catch (Exception ex)
+
+          Debug.WriteLine("[BCFier-UI] AddOpenedFile done: " + uiSw.ElapsedMilliseconds + "ms");
+          UpdateLoadingOverlayMessage("Подготовка списков статусов...");
+          _bcf.UpdateDropdowns();
+          Debug.WriteLine("[BCFier-UI] UpdateDropdowns done: " + uiSw.ElapsedMilliseconds + "ms");
+
+          HideLoadingOverlay();
+
+          if (loadResult.Errors.Count > 0)
           {
-            loadResult.Errors.Add(
-              (loadedFile.Filename ?? "BCF") + ": " + (ex.InnerException?.Message ?? ex.Message));
+            BcfHostCapabilities.ShowError(
+              Loc.Error,
+              string.Join(Environment.NewLine + Environment.NewLine, loadResult.Errors));
           }
-        }
 
-        Debug.WriteLine("[BCFier-UI] AddOpenedFile done: " + uiSw.ElapsedMilliseconds + "ms");
-        UpdateLoadingOverlayMessage("Подготовка списков статусов...");
-        await Task.Yield();
-
-        _bcf.UpdateDropdowns();
-        Debug.WriteLine("[BCFier-UI] UpdateDropdowns done: " + uiSw.ElapsedMilliseconds + "ms");
-
-        // Закрываем оверлей разбора BCF: дальнейший resolve управляет своим индикатором.
-        HideLoadingOverlay();
-
-        if (loadResult.Errors.Count > 0)
-        {
-          BcfHostCapabilities.ShowError(
-            Loc.Error,
-            string.Join(Environment.NewLine + Environment.NewLine, loadResult.Errors));
-        }
-
-        // Связи с моделью и фильтр обновятся в колбэке после ExternalEvent Revit.
-        ScheduleRefreshComponentLinks();
-        Debug.WriteLine("[BCFier-UI] ScheduleRefreshComponentLinks queued: " + uiSw.ElapsedMilliseconds + "ms");
+          ScheduleRefreshComponentLinks();
+          Debug.WriteLine("[BCFier-UI] ScheduleRefreshComponentLinks queued: " + uiSw.ElapsedMilliseconds + "ms");
+          LogOpen("ui done ms=" + uiSw.ElapsedMilliseconds);
+        }).ConfigureAwait(false);
       }
       catch (Exception ex)
       {
-        HideLoadingOverlay();
-        BcfHostCapabilities.ShowError(Loc.Error, ex.InnerException?.Message ?? ex.Message);
+        LogOpen("fail: " + ex);
+        await RunOnUiAsync(() =>
+        {
+          HideLoadingOverlay();
+          BcfHostCapabilities.ShowError(Loc.Error, ex.InnerException?.Message ?? ex.Message);
+        }).ConfigureAwait(false);
+      }
+    }
+
+    private Task RunOnUiAsync(Action action)
+    {
+      if (action == null)
+        return Task.CompletedTask;
+
+      if (Dispatcher.CheckAccess())
+      {
+        action();
+        return Task.CompletedTask;
+      }
+
+      return Dispatcher.InvokeAsync(action, DispatcherPriority.Normal).Task;
+    }
+
+    private static void LogOpen(string message)
+    {
+      try
+      {
+        string dir = Path.Combine(
+          Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+          "BCFier");
+        Directory.CreateDirectory(dir);
+        File.AppendAllText(
+          Path.Combine(dir, "bcf-open.log"),
+          DateTime.Now.ToString("HH:mm:ss.fff") + " [OPEN] " + message + Environment.NewLine);
+      }
+      catch
+      {
       }
     }
 
@@ -1799,6 +1860,15 @@ namespace Bcfier.UserControls
     /// </summary>
     public void OpenBcfFiles(IEnumerable<string> paths)
     {
+      if (!Dispatcher.CheckAccess())
+      {
+        var snapshot = paths?.ToList();
+        Dispatcher.BeginInvoke(
+          new Action(() => OpenBcfFiles(snapshot)),
+          DispatcherPriority.ApplicationIdle);
+        return;
+      }
+
       _ = OpenBcfFilesAsync(paths);
     }
 
@@ -1858,16 +1928,34 @@ namespace Bcfier.UserControls
       try
       {
         whitespace.Visibility = Visibility.Hidden;
-        if (e.Data.GetDataPresent(DataFormats.FileDrop))
-        {
-          var files = (string[])e.Data.GetData(DataFormats.FileDrop);
-          _ = OpenBcfFilesAsync(files);
-        }
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+          return;
+
+        var files = (e.Data.GetData(DataFormats.FileDrop) as string[])?
+          .Where(IsBcfDropPath)
+          .Distinct(StringComparer.OrdinalIgnoreCase)
+          .ToList();
+        if (files == null || files.Count == 0)
+          return;
+
+        // После выхода из OLE Drop: иначе async-загрузка иногда зависает на «Чтение BCF…».
+        Dispatcher.BeginInvoke(
+          new Action(() => OpenBcfFiles(files)),
+          DispatcherPriority.ApplicationIdle);
       }
       catch (System.Exception ex1)
       {
         ExceptionUi.Show(ex1);
       }
+    }
+
+    private static bool IsBcfDropPath(string path)
+    {
+      if (string.IsNullOrWhiteSpace(path))
+        return false;
+      string ext = Path.GetExtension(path);
+      return ext.Equals(".bcf", StringComparison.OrdinalIgnoreCase)
+          || ext.Equals(".bcfzip", StringComparison.OrdinalIgnoreCase);
     }
     private void Window_DragOver(object sender, DragEventArgs e)
     {
@@ -1878,11 +1966,7 @@ namespace Bcfier.UserControls
         if (e.Data.GetDataPresent(DataFormats.FileDrop, true))
         {
           var filenames = e.Data.GetData(DataFormats.FileDrop, true) as string[];
-                  if (filenames.Any(x =>
-                  {
-                    var ext = Path.GetExtension(x).ToUpperInvariant();
-                    return ext != ".BCFZIP" && ext != ".BCF";
-                  }))
+          if (filenames == null || filenames.Length == 0 || filenames.Any(x => !IsBcfDropPath(x)))
             dropEnabled = false;
         }
         else
@@ -1903,9 +1987,21 @@ namespace Bcfier.UserControls
     #region shortcuts
     public BcfFile SelectedBcf()
     {
-      if (BcfTabControl.SelectedIndex == -1 || _bcf.BcfFiles.Count <= BcfTabControl.SelectedIndex)
+      // Источник истины — SelectedReportIndex (таблица и NewFile пишут сюда).
+      // BcfTabControl в табличном режиме Collapsed и часто держит SelectedIndex=-1,
+      // из‑за чего «Новый BCF» / «+ замечание» молча ничего не делали.
+      if (_bcf.BcfFiles == null || _bcf.BcfFiles.Count == 0)
         return null;
-      return _bcf.BcfFiles.ElementAt(BcfTabControl.SelectedIndex);
+
+      int index = _bcf.SelectedReportIndex;
+      if (index < 0 || index >= _bcf.BcfFiles.Count)
+      {
+        index = BcfTabControl.SelectedIndex;
+        if (index < 0 || index >= _bcf.BcfFiles.Count)
+          return null;
+      }
+
+      return _bcf.BcfFiles[index];
     }
 
     /// <summary>Окно загружено и есть выбранный BCF — можно «добавить в текущий список».</summary>

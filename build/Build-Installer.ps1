@@ -10,6 +10,7 @@
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $packageScript = Join-Path $PSScriptRoot "Package-Standalone.ps1"
+$packageOpenScript = Join-Path $PSScriptRoot "Package-Open.ps1"
 
 if (-not $SkipPackage) {
     foreach ($cfg in $Configurations) {
@@ -17,6 +18,10 @@ if (-not $SkipPackage) {
         & $packageScript -Configuration $cfg
         if ($LASTEXITCODE -ne 0) { throw "Package failed for $cfg" }
     }
+
+    Write-Host "=== Packaging SmartBcfier.Open ==="
+    & $packageOpenScript
+    if ($LASTEXITCODE -ne 0) { throw "Package failed for Open helper" }
 }
 
 $version = "1.0.0"
@@ -53,6 +58,42 @@ if ($IncludeWin) {
     $components.Add('Name: "standalone"; Description: "BCFier for Windows (просмотр BCF без Revit)"; Types: full custom')
     $files.Add("Source: `"$winDir\*`"; DestDir: `"{app}`"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: standalone; Excludes: `"*.pdb`"")
 }
+
+$openDir = Join-Path $distRoot "Open"
+$openExe = Join-Path $openDir "SmartBcfier.Open.exe"
+if (-not (Test-Path $openExe)) {
+    Write-Host "Open helper missing — building via Package-Open.ps1"
+    & $packageOpenScript
+    if ($LASTEXITCODE -ne 0) { throw "Package failed for Open helper" }
+}
+if (-not (Test-Path $openExe)) {
+    throw "Missing $openExe — run build/Package-Open.ps1"
+}
+
+$openComponents = New-Object System.Collections.Generic.List[string]
+foreach ($cfg in $available) {
+    $openComponents.Add("revit" + $cfg.Substring(1))
+}
+if ($IncludeWin) {
+    $openComponents.Add("standalone")
+}
+$openComponentsExpr = ($openComponents -join " or ")
+$files.Add("Source: `"$openExe`"; DestDir: `"{app}`"; Flags: ignoreversion; Components: $openComponentsExpr")
+$openConfig = Join-Path $openDir "SmartBcfier.Open.exe.config"
+if (Test-Path $openConfig) {
+    $files.Add("Source: `"$openConfig`"; DestDir: `"{app}`"; Flags: ignoreversion; Components: $openComponentsExpr")
+}
+
+$registry = @"
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\.bcf"; ValueType: string; ValueName: ""; ValueData: "SmartBcfier.Bcf"; Flags: uninsdeletevalue; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\Classes\.bcfzip"; ValueType: string; ValueName: ""; ValueData: "SmartBcfier.Bcf"; Flags: uninsdeletevalue; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf"; ValueType: string; ValueName: ""; ValueData: "BCF File"; Flags: uninsdeletekey; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icon.ico"; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SmartBcfier.Open.exe"" ""%1"""; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf\shell\OpenInRevit"; ValueType: string; ValueName: ""; ValueData: "Open in Revit / Открыть в Revit"; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf\shell\OpenInRevit\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SmartBcfier.Open.exe"" ""%1"""; Components: $openComponentsExpr
+"@
 
 $iconPath = Join-Path $root "Assets\icon.ico"
 $bannerPath = Join-Path $root "Assets\bcfier-banner.bmp"
@@ -169,6 +210,8 @@ $($files -join "`r`n")
 Source: "$ksScript"; DestDir: "{tmp}"; Flags: dontcopy noencryption
 
 $icons
+
+$registry
 
 $run
 

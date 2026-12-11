@@ -109,6 +109,21 @@ namespace Bcfier.ReportTable
               imageCount = Math.Max(imageCount, added);
               textOffsetForRow = Math.Max(textOffsetForRow, 18);
             }
+            else if (config.Kind == ReportTableColumnKind.CommentsAndSnapshot)
+            {
+              int added = TryAddCommentsSnapshotSegments(
+                sheet,
+                cell,
+                row,
+                config,
+                commentGroups,
+                imageMaxWidthPx,
+                imageMaxHeightPx,
+                out int contentHeightPx);
+              hasImage = added > 0 || hasImage;
+              imageCount = Math.Max(imageCount, Math.Max(added, 1));
+              textOffsetForRow = Math.Max(textOffsetForRow, Math.Max(4, contentHeightPx - imageMaxHeightPx * Math.Max(added, 1)));
+            }
             else
             {
               cell.Value = ReportTableCellText.Format(
@@ -478,37 +493,22 @@ namespace Bcfier.ReportTable
         XSolidBrush rowFill = null)
       {
         XFont font = isHeader ? headFont : textFont;
-        var cellLines = new List<List<string>>();
-        var cellImageSizes = new List<List<XSize>>();
+        var prepared = new List<List<PdfDrawItem>>();
         double rowHeight = PdfCellPadding * 2;
         const double imageGap = 4;
 
         for (int i = 0; i < cells.Count; i++)
         {
           double inner = widths[i] - PdfCellPadding * 2;
-          List<string> lines = WrapText(cells[i].Text, font, inner);
-          var sizes = new List<XSize>();
-          foreach (string imagePath in cells[i].ImagePaths)
-          {
-            XSize size = MeasureImage(imagePath, inner);
-            if (size.Height > 0)
-              sizes.Add(size);
-          }
+          List<PdfDrawItem> items = BuildPdfDrawItems(cells[i], font, inner);
+          prepared.Add(items);
 
-          cellLines.Add(lines);
-          cellImageSizes.Add(sizes);
-
-          double height = PdfCellPadding * 2 + lines.Count * PdfLineHeight;
-          if (sizes.Count > 0)
+          double height = PdfCellPadding * 2;
+          for (int s = 0; s < items.Count; s++)
           {
-            if (lines.Count > 0)
-              height += 4;
-            for (int s = 0; s < sizes.Count; s++)
-            {
-              height += sizes[s].Height;
-              if (s < sizes.Count - 1)
-                height += imageGap;
-            }
+            height += items[s].Height;
+            if (s < items.Count - 1)
+              height += items[s].Kind == PdfSegmentKind.Image ? imageGap : 0;
           }
 
           rowHeight = Math.Max(rowHeight, height);
@@ -541,42 +541,113 @@ namespace Bcfier.ReportTable
               ? XStringFormats.TopRight
               : XStringFormats.TopLeft;
 
-          foreach (string line in cellLines[i])
+          foreach (PdfDrawItem item in prepared[i])
           {
-            if (textY + PdfLineHeight > y + rowHeight - PdfCellPadding + 1)
-              break;
-            gfx.DrawString(line, font, XBrushes.Black,
-              new XRect(x + PdfCellPadding, textY, inner, PdfLineHeight), format);
-            textY += PdfLineHeight;
-          }
-
-          IReadOnlyList<string> paths = cells[i].ImagePaths;
-          IList<XSize> sizes = cellImageSizes[i];
-          for (int s = 0; s < sizes.Count && s < paths.Count; s++)
-          {
-            if (textY + sizes[s].Height > y + rowHeight - PdfCellPadding + 1)
+            if (textY + 1 > y + rowHeight - PdfCellPadding + 1)
               break;
 
-            try
+            if (item.Kind == PdfSegmentKind.Text)
             {
-              using (XImage image = XImage.FromFile(paths[s]))
+              foreach (string line in item.Lines)
               {
-                gfx.DrawImage(image, x + PdfCellPadding, textY + 2,
-                  sizes[s].Width, sizes[s].Height);
+                if (textY + PdfLineHeight > y + rowHeight - PdfCellPadding + 1)
+                  break;
+                gfx.DrawString(line, font, XBrushes.Black,
+                  new XRect(x + PdfCellPadding, textY, inner, PdfLineHeight), format);
+                textY += PdfLineHeight;
               }
             }
-            catch
+            else
             {
-              // Битый снимок не должен прерывать экспорт
-            }
+              if (textY + item.ImageSize.Height > y + rowHeight - PdfCellPadding + 1)
+                break;
 
-            textY += sizes[s].Height + imageGap;
+              try
+              {
+                using (XImage image = XImage.FromFile(item.ImagePath))
+                {
+                  gfx.DrawImage(image, x + PdfCellPadding, textY + 2,
+                    item.ImageSize.Width, item.ImageSize.Height);
+                }
+              }
+              catch
+              {
+                // Битый снимок не должен прерывать экспорт
+              }
+
+              textY += item.ImageSize.Height + imageGap;
+            }
           }
 
           x += widths[i];
         }
 
         y += rowHeight;
+      }
+
+      List<PdfDrawItem> BuildPdfDrawItems(PdfTableCell cell, XFont font, double innerWidth)
+      {
+        var items = new List<PdfDrawItem>();
+        if (cell.Segments != null && cell.Segments.Count > 0)
+        {
+          foreach (PdfCellSegment segment in cell.Segments)
+          {
+            if (segment.Kind == PdfSegmentKind.Text)
+            {
+              List<string> lines = WrapText(segment.Text, font, innerWidth);
+              if (lines.Count == 0)
+                continue;
+              items.Add(new PdfDrawItem
+              {
+                Kind = PdfSegmentKind.Text,
+                Lines = lines,
+                Height = lines.Count * PdfLineHeight
+              });
+            }
+            else
+            {
+              XSize size = MeasureImage(segment.ImagePath, innerWidth);
+              if (size.Height <= 0)
+                continue;
+              items.Add(new PdfDrawItem
+              {
+                Kind = PdfSegmentKind.Image,
+                ImagePath = segment.ImagePath,
+                ImageSize = size,
+                Height = size.Height
+              });
+            }
+          }
+
+          return items;
+        }
+
+        List<string> textLines = WrapText(cell.Text, font, innerWidth);
+        if (textLines.Count > 0)
+        {
+          items.Add(new PdfDrawItem
+          {
+            Kind = PdfSegmentKind.Text,
+            Lines = textLines,
+            Height = textLines.Count * PdfLineHeight
+          });
+        }
+
+        foreach (string imagePath in cell.ImagePaths)
+        {
+          XSize size = MeasureImage(imagePath, innerWidth);
+          if (size.Height <= 0)
+            continue;
+          items.Add(new PdfDrawItem
+          {
+            Kind = PdfSegmentKind.Image,
+            ImagePath = imagePath,
+            ImageSize = size,
+            Height = size.Height
+          });
+        }
+
+        return items;
       }
 
       void DrawCenteredLine(string text, XFont font)
@@ -688,6 +759,31 @@ namespace Bcfier.ReportTable
           cell.Text = ReportTableCellText.Format(row, config, groups, includeTimeInDates);
           cell.ImagePaths.AddRange(snapshots);
           break;
+        case ReportTableColumnKind.CommentsAndSnapshot:
+          foreach (ReportTableCommentsSnapshotHelper.Segment segment in
+                   ReportTableCommentsSnapshotHelper.BuildSegments(row.Issue, config, groups))
+          {
+            if (segment.Kind == ReportTableCommentsSnapshotHelper.SegmentKind.Image
+                && !string.IsNullOrWhiteSpace(segment.ImagePath))
+            {
+              cell.Segments.Add(new PdfCellSegment
+              {
+                Kind = PdfSegmentKind.Image,
+                ImagePath = segment.ImagePath
+              });
+            }
+            else if (segment.Kind == ReportTableCommentsSnapshotHelper.SegmentKind.Text
+                     && !string.IsNullOrWhiteSpace(segment.Text))
+            {
+              cell.Segments.Add(new PdfCellSegment
+              {
+                Kind = PdfSegmentKind.Text,
+                Text = segment.Text
+              });
+            }
+          }
+
+          break;
         default:
           cell.Text = ReportTableCellText.Format(row, config, groups, includeTimeInDates);
           break;
@@ -733,6 +829,7 @@ namespace Bcfier.ReportTable
         case ReportTableColumnKind.TitleAndSnapshot:
         case ReportTableColumnKind.DescriptionAndSnapshot:
         case ReportTableColumnKind.Comments:
+        case ReportTableColumnKind.CommentsAndSnapshot:
         case ReportTableColumnKind.Links:
           return 3.0;
         case ReportTableColumnKind.Snapshot:
@@ -748,6 +845,19 @@ namespace Bcfier.ReportTable
       }
     }
 
+    private enum PdfSegmentKind
+    {
+      Text,
+      Image
+    }
+
+    private sealed class PdfCellSegment
+    {
+      public PdfSegmentKind Kind { get; set; }
+      public string Text { get; set; }
+      public string ImagePath { get; set; }
+    }
+
     /// <summary>Ячейка таблицы PDF.</summary>
     private sealed class PdfTableCell
     {
@@ -755,7 +865,19 @@ namespace Bcfier.ReportTable
 
       public List<string> ImagePaths { get; } = new List<string>();
 
+      /// <summary>Чередующийся контент (CommentsAndSnapshot); пусто — Text + ImagePaths.</summary>
+      public List<PdfCellSegment> Segments { get; } = new List<PdfCellSegment>();
+
       public ReportTableTextAlign Align { get; set; } = ReportTableTextAlign.Left;
+    }
+
+    private sealed class PdfDrawItem
+    {
+      public PdfSegmentKind Kind { get; set; }
+      public List<string> Lines { get; set; }
+      public string ImagePath { get; set; }
+      public XSize ImageSize { get; set; }
+      public double Height { get; set; }
     }
 
     /// <summary>
@@ -1068,6 +1190,80 @@ namespace Bcfier.ReportTable
       return added;
     }
 
+    /// <summary>
+    /// CommentsAndSnapshot: текст в ячейке + картинки с Y-offset по сегментам
+    /// (оценка высоты предшествующего текста).
+    /// </summary>
+    private static int TryAddCommentsSnapshotSegments(
+      IXLWorksheet sheet,
+      IXLCell cell,
+      ReportTableRow row,
+      ReportTableColumnConfig config,
+      IList<ReportTableUserGroup> groups,
+      int maxWidthPx,
+      int maxHeightPx,
+      out int contentHeightPx)
+    {
+      contentHeightPx = 4;
+      IReadOnlyList<ReportTableCommentsSnapshotHelper.Segment> segments =
+        ReportTableCommentsSnapshotHelper.BuildSegments(row?.Issue, config, groups);
+
+      var text = new StringBuilder();
+      int y = 4;
+      int added = 0;
+      const int textLinePx = 14;
+
+      foreach (ReportTableCommentsSnapshotHelper.Segment segment in segments)
+      {
+        if (segment.Kind == ReportTableCommentsSnapshotHelper.SegmentKind.Text)
+        {
+          if (string.IsNullOrWhiteSpace(segment.Text))
+            continue;
+          if (text.Length > 0)
+            text.AppendLine();
+          text.Append(segment.Text);
+          y += CountTextLines(segment.Text) * textLinePx + 4;
+        }
+        else if (segment.Kind == ReportTableCommentsSnapshotHelper.SegmentKind.Image)
+        {
+          if (string.IsNullOrWhiteSpace(segment.ImagePath) || !File.Exists(segment.ImagePath))
+            continue;
+
+          try
+          {
+            sheet.AddPicture(segment.ImagePath)
+              .MoveTo(cell, 4, y)
+              .WithSize(maxWidthPx, maxHeightPx);
+            added++;
+            y += maxHeightPx + 6;
+          }
+          catch
+          {
+            // Битый снимок пропускаем
+          }
+        }
+      }
+
+      cell.Value = text.ToString();
+      cell.Style.Alignment.WrapText = true;
+      contentHeightPx = Math.Max(y, 4);
+      return added;
+    }
+
+    private static int CountTextLines(string text)
+    {
+      if (string.IsNullOrEmpty(text))
+        return 0;
+      int lines = 1;
+      for (int i = 0; i < text.Length; i++)
+      {
+        if (text[i] == '\n')
+          lines++;
+      }
+
+      return lines;
+    }
+
     private static string RenderHtmlCell(
       ReportTableRow row,
       ReportTableColumnConfig config,
@@ -1091,6 +1287,21 @@ namespace Bcfier.ReportTable
                + HtmlEncode(ReportTableCellText.Format(row, config, groups, includeTimeInDates))
                + "</div>"
                + RenderHtmlImages(row.GetExistingSnapshotPaths());
+      }
+
+      if (config.Kind == ReportTableColumnKind.CommentsAndSnapshot)
+      {
+        var sb = new StringBuilder();
+        foreach (ReportTableCommentsSnapshotHelper.Segment segment in
+                 ReportTableCommentsSnapshotHelper.BuildSegments(row.Issue, config, groups))
+        {
+          if (segment.Kind == ReportTableCommentsSnapshotHelper.SegmentKind.Image)
+            sb.Append(RenderHtmlImage(segment.ImagePath));
+          else if (!string.IsNullOrWhiteSpace(segment.Text))
+            sb.Append("<div class=\"desc\">").Append(HtmlEncode(segment.Text)).Append("</div>");
+        }
+
+        return sb.ToString();
       }
 
       return "<div class=\"desc\">"

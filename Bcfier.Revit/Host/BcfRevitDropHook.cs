@@ -13,16 +13,12 @@ using System.Windows.Forms;
 namespace Bcfier.Revit.Host
 {
     /// <summary>
-    /// Drop .bcf/.bcfzip на окно Revit по схеме Tammik:
-    /// Windows API замечает drag из Explorer, add-in поднимает ExternalEvent
-    /// и открывает панель в валидном контексте API.
+    /// Устарело для Smart BCFier standalone: заменено на <see cref="BcfOpenIpc"/>
+    /// (named pipe + SmartBcfier.Open.exe). Класс оставлен для отката / порта в SP.
     ///
-    /// Не оборачиваем OLE холста Revit (Revoke/Register/subclass) — это крашило R2026.
-    /// UIApplication.DoDragDrop не вызываем: это исходящий drag семейств, .bcf Revit не открывает.
-    /// Drop на панель BCF по-прежнему через WPF AllowDrop.
-    ///
-    /// WH_MOUSE_LL крутится на отдельном STA-потоке со своим message loop.
-    /// Если ставить хук на UI Revit, при зависании окна мышь тормозит во всей системе.
+    /// Исторически: drop .bcf/.bcfzip на холст Revit через WH_MOUSE_LL (схема Tammik).
+    /// In-process LL-хук при зависании процесса Revit периодически подлагивает системный курсор.
+    /// Drop на панель BCF — по-прежнему через WPF AllowDrop.
     /// </summary>
     public static class BcfRevitDropHook
     {

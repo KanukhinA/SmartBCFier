@@ -174,7 +174,9 @@
   <data name="TableRowDeleteIssue" xml:space="preserve"><value>Удалить замечание</value></data>
   <data name="TableRowNumberHeader" xml:space="preserve"><value>№ п/п</value></data>
   <data name="TableAddSnapshotLink" xml:space="preserve"><value>+ изображение</value></data>
+  <data name="TableAddCommentLink" xml:space="preserve"><value>+ комментарий</value></data>
   <data name="TableAddIssueLink" xml:space="preserve"><value>+ замечание</value></data>
+  <data name="TableAddReportLink" xml:space="preserve"><value>+ отчёт</value></data>
   <data name="TableAddCustomFieldsLink" xml:space="preserve"><value>+ дополнительные поля</value></data>
   <data name="TableAddFileLink" xml:space="preserve"><value>+ файл</value></data>
   <data name="TableAddUrlLink" xml:space="preserve"><value>+ URL</value></data>
@@ -427,7 +429,6 @@
   <data name="TableColumnFilterReset" xml:space="preserve"><value>Сбросить фильтр</value></data>
   <data name="TableColumnsTip" xml:space="preserve"><value>Выбор и переименование колонок</value></data>
   <data name="TableColumnsTitle" xml:space="preserve"><value>Колонки таблицы</value></data>
-  <data name="TableColumnsHint" xml:space="preserve"><value>Отметьте колонки для отображения. Кастомное имя заменяет заголовок по умолчанию. Выберите выравнивание текста для каждой колонки. Порядок меняйте перетаскиванием или кнопками Вверх / Вниз. Порядковый номер (#) всегда слева и по центру.</value></data>
   <data name="TableColumnMoveUp" xml:space="preserve"><value>Вверх</value></data>
   <data name="TableColumnMoveDown" xml:space="preserve"><value>Вниз</value></data>
   <data name="TableColumnCustomName" xml:space="preserve"><value>Своё имя</value></data>
@@ -455,6 +456,10 @@
   <data name="TableColGuid" xml:space="preserve"><value>GUID</value></data>
   <data name="TableColDescriptionAndSnapshot" xml:space="preserve"><value>Описание + снимок</value></data>
   <data name="TableColTitleAndSnapshot" xml:space="preserve"><value>Заголовок + снимок</value></data>
+  <data name="TableColCommentsAndSnapshot" xml:space="preserve"><value>Комментарии + снимок</value></data>
+  <data name="TableCommentShowAuthor" xml:space="preserve"><value>Автор</value></data>
+  <data name="TableCommentShowDate" xml:space="preserve"><value>Дата</value></data>
+  <data name="TableCommentShowTime" xml:space="preserve"><value>Время</value></data>
   <data name="TableColLinks" xml:space="preserve"><value>Ссылки</value></data>
   <data name="TableCommentUserColumn" xml:space="preserve"><value>Комментарии (пользователь)</value></data>
   <data name="TableCommentGroupColumn" xml:space="preserve"><value>Комментарии (группа)</value></data>

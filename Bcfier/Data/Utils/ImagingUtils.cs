@@ -16,8 +16,14 @@ namespace Bcfier.Data.Utils
     /// <summary>DPI/PPI сохраняемых снимков (Revit ExportImage + PNG metadata).</summary>
     public const double SnapshotDpi = 300;
 
-    /// <summary>Ширина миниатюры в списках замечаний, не для аннотирования.</summary>
-    public const int ThumbnailPixelWidth = 960;
+    /// <summary>Ширина миниатюры в списке замечаний (96 DIP × 2 для DPI).</summary>
+    public const int ListThumbnailPixelWidth = 192;
+
+    /// <summary>Ширина снимка в карточке вида (340 DIP × 2 для DPI).</summary>
+    public const int DetailThumbnailPixelWidth = 720;
+
+    /// <summary>Ширина миниатюры по умолчанию, если параметр конвертера не задан.</summary>
+    public const int ThumbnailPixelWidth = DetailThumbnailPixelWidth;
 
     private static readonly ConcurrentDictionary<string, ThumbnailCacheEntry> ThumbnailCache = new();
 
@@ -225,29 +231,52 @@ namespace Bcfier.Data.Utils
     }
 
     /// <summary>
-    /// Миниатюра для списка замечаний. Для аннотирования использовать ImageSourceFromPath.
-    /// Кэш по пути + LastWriteTimeUtc, чтобы скролл не передекодировал файл.
+    /// Ширина декода для PathToImageConv: List → превью списка, иначе карточка/таблица.
+    /// </summary>
+    public static int ThumbnailWidthFromParameter(object parameter)
+    {
+      if (parameter != null
+          && string.Equals(parameter.ToString(), "List", StringComparison.OrdinalIgnoreCase))
+        return ListThumbnailPixelWidth;
+      return DetailThumbnailPixelWidth;
+    }
+
+    /// <summary>
+    /// Миниатюра для UI. Для аннотирования использовать ImageSourceFromPath.
+    /// Кэш по пути + ширине + LastWriteTimeUtc, чтобы скролл не передекодировал файл.
     /// </summary>
     public static BitmapImage BitmapFromPath(string path)
+    {
+      return BitmapFromPath(path, DetailThumbnailPixelWidth);
+    }
+
+    /// <summary>
+    /// Миниатюра заданной ширины. decodePixelWidth ≤ 0 — DetailThumbnailPixelWidth.
+    /// </summary>
+    public static BitmapImage BitmapFromPath(string path, int decodePixelWidth)
     {
       try
       {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
           return null;
 
+        if (decodePixelWidth <= 0)
+          decodePixelWidth = DetailThumbnailPixelWidth;
+
         long ticks = File.GetLastWriteTimeUtc(path).Ticks;
-        if (ThumbnailCache.TryGetValue(path, out ThumbnailCacheEntry cached)
+        string key = ThumbnailCacheKey(path, decodePixelWidth);
+        if (ThumbnailCache.TryGetValue(key, out ThumbnailCacheEntry cached)
             && cached.LastWriteTicks == ticks
             && cached.Image != null)
         {
           return cached.Image;
         }
 
-        BitmapImage image = LoadBitmap(path, ThumbnailPixelWidth);
+        BitmapImage image = LoadBitmap(path, decodePixelWidth);
         if (image == null)
           return null;
 
-        ThumbnailCache[path] = new ThumbnailCacheEntry
+        ThumbnailCache[key] = new ThumbnailCacheEntry
         {
           LastWriteTicks = ticks,
           Image = image
@@ -258,6 +287,11 @@ namespace Bcfier.Data.Utils
       {
         return null;
       }
+    }
+
+    private static string ThumbnailCacheKey(string path, int decodePixelWidth)
+    {
+      return decodePixelWidth.ToString() + "\n" + path;
     }
 
     /// <summary>

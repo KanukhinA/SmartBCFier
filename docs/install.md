@@ -38,6 +38,7 @@ Install is **per-user** — no administrator rights.
 |-----------|----------|
 | Revit add-in | `%AppData%\Autodesk\Revit\Addins\{year}\` |
 | Windows Viewer | `%LocalAppData%\SmartBCFier\` |
+| `SmartBcfier.Open.exe` | `%LocalAppData%\SmartBCFier\` (`.bcf` / `.bcfzip` associations → open in Revit or Viewer) |
 
 InnoSetup source: [`InnoSetup/SmartBcfier.iss`](../InnoSetup/SmartBcfier.iss).
 

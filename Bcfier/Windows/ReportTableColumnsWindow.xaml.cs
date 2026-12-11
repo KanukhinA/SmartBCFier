@@ -103,7 +103,10 @@ namespace Bcfier.Windows
         TextAlign = source.TextAlign,
         CommentScope = source.CommentScope,
         CommentUser = source.CommentUser ?? string.Empty,
-        CommentGroupId = source.CommentGroupId ?? string.Empty
+        CommentGroupId = source.CommentGroupId ?? string.Empty,
+        ShowCommentAuthor = source.ShowCommentAuthor,
+        ShowCommentDate = source.ShowCommentDate,
+        ShowCommentTime = source.ShowCommentTime
       };
       clone.EnsureId();
       return clone;
@@ -143,24 +146,6 @@ namespace Bcfier.Windows
     {
       DialogResult = false;
       Close();
-    }
-
-    private void MoveUp_Click(object sender, RoutedEventArgs e)
-    {
-      int index = ColumnsList.SelectedIndex;
-      if (index <= 0)
-        return;
-      _items.Move(index, index - 1);
-      ColumnsList.SelectedIndex = index - 1;
-    }
-
-    private void MoveDown_Click(object sender, RoutedEventArgs e)
-    {
-      int index = ColumnsList.SelectedIndex;
-      if (index < 0 || index >= _items.Count - 1)
-        return;
-      _items.Move(index, index + 1);
-      ColumnsList.SelectedIndex = index + 1;
     }
 
     /// <summary>Клонирует строку комментариев (кнопка "+" на самой строке).</summary>

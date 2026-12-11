@@ -59,9 +59,11 @@ namespace Bcfier.UserControls
       Loaded += (_, __) =>
       {
         RelativeDateClock.Instance.Start();
+        UpdateAddIssueButtonLabel();
         ScheduleIssueListAddLayout();
       };
       Unloaded += (_, __) => RelativeDateClock.Instance.Stop();
+      DataContextChanged += (_, __) => UpdateAddIssueButtonLabel();
     }
 
     private void IssueList_GeneratorStatusChanged(object sender, EventArgs e)
@@ -79,7 +81,30 @@ namespace Bcfier.UserControls
         TextBox_Title.Focus();
       }
 
+      UpdateAddIssueButtonLabel();
       ScheduleIssueListAddLayout();
+    }
+
+    /// <summary>
+    /// 0 замечаний — «+ отчёт»; иначе «+ замечание».
+    /// </summary>
+    private void UpdateAddIssueButtonLabel()
+    {
+      if (AddIssueBtn == null)
+        return;
+
+      var bcf = DataContext as BcfFile;
+      bool noIssues = bcf?.Issues == null || bcf.Issues.Count == 0;
+      if (noIssues)
+      {
+        AddIssueBtn.Content = Loc.TableAddReportLink;
+        AddIssueBtn.ToolTip = Loc.NewBcf;
+      }
+      else
+      {
+        AddIssueBtn.Content = Loc.TableAddIssueLink;
+        AddIssueBtn.ToolTip = Loc.AddIssue;
+      }
     }
 
     private void IssueListHost_SizeChanged(object sender, SizeChangedEventArgs e) => ScheduleIssueListAddLayout();

@@ -26,6 +26,7 @@ namespace Bcfier.Bcf.Bcf2
       {
         this._visInfoField = value;
         NotifyPropertyChanged("VisInfo");
+        NotifyPropertyChanged("HasCamera");
         NotifyPropertyChanged("OriginatingSystemDisplay");
       }
     }
@@ -44,6 +45,7 @@ namespace Bcfier.Bcf.Bcf2
       {
         this._snapshotPath = value;
         NotifyPropertyChanged("SnapshotPath");
+        NotifyPropertyChanged("HasSnapshot");
       }
     }
 
@@ -51,6 +53,22 @@ namespace Bcfier.Bcf.Bcf2
     [System.Xml.Serialization.XmlIgnoreAttribute()]
     public bool HasSnapshot =>
       !string.IsNullOrWhiteSpace(SnapshotPath) && System.IO.File.Exists(SnapshotPath);
+
+    /// <summary>
+    /// True, если есть 3D/лист-камера. False у приложенных картинок (Attach image) — без камеры.
+    /// </summary>
+    [System.Xml.Serialization.XmlIgnoreAttribute()]
+    public bool HasCamera
+    {
+      get
+      {
+        VisualizationInfo vis = VisInfo;
+        return vis != null
+          && (vis.OrthogonalCamera != null
+              || vis.PerspectiveCamera != null
+              || vis.SheetCamera != null);
+      }
+    }
 
     [System.Xml.Serialization.XmlIgnoreAttribute()]
     public string OriginatingSystemDisplay

@@ -241,7 +241,7 @@
       Background="{StaticResource SpBrush.Surface}"
       BorderThickness="0"
       ItemsSource="{Binding BcfFiles}"
-      SelectedIndex="{Binding SelectedReportIndex}">
+      SelectedIndex="{Binding SelectedReportIndex, Mode=TwoWay}">
       <TabControl.Resources>
         <ContextMenu
           x:Key="BcfTabContextMenu"

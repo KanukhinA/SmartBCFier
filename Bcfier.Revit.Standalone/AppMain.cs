@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -16,20 +15,18 @@ namespace Bcfier.Revit.Standalone
 {
     /// <summary>
     /// Регистрация вкладки BCFier на ленте Revit (standalone-сборка)
-    /// и перехват drop .bcf/.bcfzip на окно Revit (если другой add-in уже перехватывает drop).
+    /// и IPC для открытия .bcf/.bcfzip из Explorer (SmartBcfier.Open.exe).
     /// </summary>
     [Transaction(TransactionMode.Manual)]
     public class AppMain : IExternalApplication
     {
-        private UIControlledApplication _dropHookApp;
-        private int _dropHookIdleTicks;
-        private bool _dropHookEnabled;
+        private bool _ipcStarted;
 
         public Result OnStartup(UIControlledApplication application)
         {
             try
             {
-                // SP уже встраивает BCFier (кнопки + drop-hook). Если оба add-in активны,
+                // SP уже встраивает BCFier (кнопки + IPC). Если оба add-in активны,
                 // standalone грузит Bcfier.dll из Addins раньше SP → Revit держит эту копию
                 // (тот же AssemblyVersion), а свежая рядом с SP_Addin игнорируется.
                 if (IsSpHostPresent(application))
@@ -68,13 +65,9 @@ namespace Bcfier.Revit.Standalone
                 panel.AddItem(mainData);
                 panel.AddItem(quickData);
 
-                // Если другой add-in уже поставил WH_MOUSE_LL для .bcf, второй хук откроет файл дважды.
-                _dropHookEnabled = !IsForeignBcfDropHandlerPresent(application);
-                if (_dropHookEnabled)
-                {
-                    BcfRevitDropHook.Initialize();
-                    ScheduleBcfDropHook(application);
-                }
+                // Named pipe вместо WH_MOUSE_LL: курсор не привязан к зависаниям Revit.
+                BcfOpenIpc.Start();
+                _ipcStarted = true;
             }
             catch (Exception ex)
             {
@@ -87,20 +80,10 @@ namespace Bcfier.Revit.Standalone
 
         public Result OnShutdown(UIControlledApplication application)
         {
-            if (!_dropHookEnabled)
-                return Result.Succeeded;
-
-            UnscheduleBcfDropHook();
-            BcfRevitDropHook.Uninstall();
+            if (_ipcStarted)
+                BcfOpenIpc.Stop();
             return Result.Succeeded;
         }
-
-        /// <summary>
-        /// Имена сборок/манифестов других продуктов, которые уже перехватывают drop .bcf.
-        /// SP.addin — хост SP со своим BcfRevitDropHook.
-        /// </summary>
-        private static readonly string[] ForeignDropHandlerAssemblies = { "SP_Addin" };
-        private static readonly string[] ForeignDropHandlerManifests = { "SP.addin" };
 
         /// <summary>
         /// Рядом лежит SP.addin — BCFier уже встроен в SP, standalone не поднимаем.
@@ -108,42 +91,6 @@ namespace Bcfier.Revit.Standalone
         private static bool IsSpHostPresent(UIControlledApplication application)
         {
             return ManifestExistsInAddins(application, "SP.addin");
-        }
-
-        /// <summary>
-        /// Другой add-in уже обслуживает drop .bcf — не ставим второй хук.
-        /// Проверяем загруженные сборки и манифесты в Addins (несколько VersionNumber / годов).
-        /// </summary>
-        private static bool IsForeignBcfDropHandlerPresent(UIControlledApplication application)
-        {
-            if (ForeignDropHandlerAssemblies.Length == 0 && ForeignDropHandlerManifests.Length == 0)
-                return false;
-
-            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                try
-                {
-                    string name = assembly.GetName().Name;
-                    foreach (string foreign in ForeignDropHandlerAssemblies)
-                    {
-                        if (!string.IsNullOrWhiteSpace(foreign)
-                            && string.Equals(name, foreign, StringComparison.OrdinalIgnoreCase))
-                            return true;
-                    }
-                }
-                catch
-                {
-                }
-            }
-
-            foreach (string manifest in ForeignDropHandlerManifests)
-            {
-                if (!string.IsNullOrWhiteSpace(manifest)
-                    && ManifestExistsInAddins(application, manifest))
-                    return true;
-            }
-
-            return false;
         }
 
         private static bool ManifestExistsInAddins(UIControlledApplication application, string manifestFileName)
@@ -179,45 +126,6 @@ namespace Bcfier.Revit.Standalone
             }
 
             return false;
-        }
-
-        /// <summary>
-        /// MainWindowHandle появляется не сразу. Хук не трогает OLE холста.
-        /// </summary>
-        private void ScheduleBcfDropHook(UIControlledApplication application)
-        {
-            UnscheduleBcfDropHook();
-            _dropHookApp = application;
-            _dropHookIdleTicks = 0;
-            application.Idling += OnIdlingInstallBcfDropHook;
-        }
-
-        private void UnscheduleBcfDropHook()
-        {
-            if (_dropHookApp == null)
-                return;
-
-            _dropHookApp.Idling -= OnIdlingInstallBcfDropHook;
-            _dropHookApp = null;
-            _dropHookIdleTicks = 0;
-        }
-
-        private void OnIdlingInstallBcfDropHook(object sender, EventArgs e)
-        {
-            IntPtr hwnd = IntPtr.Zero;
-            if (sender is UIApplication uiApp)
-                hwnd = uiApp.MainWindowHandle;
-
-            if (hwnd == IntPtr.Zero)
-                hwnd = Process.GetCurrentProcess().MainWindowHandle;
-
-            if (hwnd != IntPtr.Zero)
-                BcfRevitDropHook.TryInstall(hwnd);
-            else
-                BcfRevitDropHook.Refresh();
-
-            if (++_dropHookIdleTicks >= 8)
-                UnscheduleBcfDropHook();
         }
 
         private static ImageSource LoadPng(string resourceName)

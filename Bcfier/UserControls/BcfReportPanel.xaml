@@ -151,11 +151,11 @@
                 ClipToBounds="True">
                 <Image
                   Style="{StaticResource ImageNullSource}"
-                  Source="{Binding Viewpoints[0].SnapshotPath, Converter={StaticResource PathToImageConv}, UpdateSourceTrigger=PropertyChanged}"
+                  Source="{Binding Viewpoints[0].SnapshotPath, Converter={StaticResource PathToImageConv}, ConverterParameter=List, UpdateSourceTrigger=PropertyChanged}"
                   Stretch="Uniform"
                   HorizontalAlignment="Stretch"
                   VerticalAlignment="Stretch"
-                  RenderOptions.BitmapScalingMode="HighQuality" />
+                  RenderOptions.BitmapScalingMode="Linear" />
               </Grid>
 
               <!-- 1. Название -->
@@ -277,11 +277,6 @@
                 </Border>
               </Grid>
             </Grid>
-            <DataTemplate.Triggers>
-              <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                <BeginStoryboard Storyboard="{StaticResource FadeInStoryboard}" />
-              </EventTrigger>
-            </DataTemplate.Triggers>
           </DataTemplate>
         </ListView.ItemTemplate>
       </ListView>
@@ -800,13 +795,13 @@
         Grid.Row="1"
         Margin="{StaticResource SpSpace.ContentInset}"
         HorizontalContentAlignment="Stretch"
-        Style="{StaticResource ListViewTheme}"
+        Style="{StaticResource ViewCommentListViewTheme}"
         Background="Transparent"
         BorderThickness="0"
         ItemContainerStyle="{StaticResource ViewCommentListStyle}"
         ItemTemplate="{StaticResource ViewCommentDataTemplate}"
         ItemsSource="{Binding ElementName=IssueList, Path=SelectedItem.ViewComments}"
-        ScrollViewer.CanContentScroll="False"
+        ScrollViewer.CanContentScroll="True"
         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
         ScrollViewer.VerticalScrollBarVisibility="Visible" />
       <!--  VIEWPOINTS CONTROLS  -->

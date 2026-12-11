@@ -89,7 +89,7 @@ namespace Bcfier.Annotate.Ui
 
     public AnnotateSaveDestination Destination { get; private set; } = AnnotateSaveDestination.Cancelled;
     public BitmapSource ResultImage { get; private set; }
-    /// <summary>Sanitized first 20 chars of annotation text for BCF auto-name, or null.</summary>
+    /// <summary>Sanitized first 30 chars of annotation text for BCF auto-name, or null.</summary>
     public string SuggestedName { get; private set; }
 
     public event Action RequestClose;

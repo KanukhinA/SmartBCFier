@@ -69,9 +69,7 @@
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="160" MinHeight="120" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" MinHeight="180" />
-            <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
 
           <StackPanel Grid.Row="0" Margin="0,0,0,8">
@@ -148,14 +146,7 @@
             </DockPanel>
           </Grid>
 
-          <TextBlock
-            Grid.Row="2"
-            Margin="0,12,0,6"
-            Foreground="{StaticResource SpBrush.Muted}"
-            TextWrapping="Wrap"
-            Text="{x:Static loc:Loc.TableColumnsHint}" />
-
-          <DockPanel Grid.Row="3" Grid.IsSharedSizeScope="True">
+          <DockPanel Grid.Row="2" Margin="0,12,0,0" Grid.IsSharedSizeScope="True">
             <!-- Заголовок колонок: те же SharedSizeGroup, что и строки списка -->
             <Border
               DockPanel.Dock="Top"
@@ -263,83 +254,85 @@
                     </Grid>
                     <StackPanel
                       Margin="28,6,0,0"
-                      Orientation="Horizontal"
                       Visibility="{Binding IsCommentColumn, Converter={StaticResource BoolVisibConverter}}">
-                      <ComboBox
-                        MinWidth="120"
-                        MinHeight="26"
-                        Margin="0,0,8,0"
-                        Style="{StaticResource SpComboBox}"
-                        SelectedValue="{Binding CommentScope, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                        SelectedValuePath="Tag"
-                        SelectionChanged="CommentScope_SelectionChanged">
-                        <ComboBoxItem Content="{x:Static loc:Loc.TableCommentScopeAll}" Tag="{x:Static rt:ReportTableCommentScope.All}" />
-                        <ComboBoxItem Content="{x:Static loc:Loc.TableCommentScopeUser}" Tag="{x:Static rt:ReportTableCommentScope.User}" />
-                        <ComboBoxItem Content="{x:Static loc:Loc.TableCommentScopeGroup}" Tag="{x:Static rt:ReportTableCommentScope.Group}" />
-                      </ComboBox>
-                      <ComboBox
-                        MinWidth="140"
-                        MinHeight="26"
-                        Margin="0,0,8,0"
-                        Style="{StaticResource SpComboBox}"
-                        IsEditable="True"
-                        ItemsSource="{Binding DataContext.AuthorCandidates, RelativeSource={RelativeSource AncestorType=Window}}"
-                        Text="{Binding CommentUser, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                        Visibility="{Binding IsCommentUserScope, Converter={StaticResource BoolVisibConverter}}" />
-                      <ComboBox
-                        MinWidth="160"
-                        MinHeight="26"
-                        Style="{StaticResource SpComboBox}"
-                        DisplayMemberPath="Name"
-                        SelectedValuePath="Id"
-                        ItemsSource="{Binding DataContext.Groups, RelativeSource={RelativeSource AncestorType=Window}}"
-                        SelectedValue="{Binding CommentGroupId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding IsCommentGroupScope, Converter={StaticResource BoolVisibConverter}}" />
-                      <themes:ButtonIcon
-                        Style="{StaticResource OverlayIconButton}"
-                        Width="26"
-                        MinWidth="0"
-                        Height="26"
-                        IconSize="12"
-                        IconPath="{StaticResource IconAdd}"
-                        ToolTip="{x:Static loc:Loc.TableCommentDuplicateColumn}"
-                        Click="DuplicateCommentColumn_Click" />
-                      <themes:ButtonIcon
-                        Margin="4,0,0,0"
-                        Style="{StaticResource OverlayIconButton}"
-                        Width="26"
-                        MinWidth="0"
-                        Height="26"
-                        IconSize="12"
-                        IconPath="{StaticResource IconDelete}"
-                        ToolTip="{x:Static loc:Loc.TableCommentRemoveColumn}"
-                        Click="RemoveCommentColumn_Click" />
+                      <StackPanel Orientation="Horizontal">
+                        <ComboBox
+                          MinWidth="120"
+                          MinHeight="26"
+                          Margin="0,0,8,0"
+                          Style="{StaticResource SpComboBox}"
+                          SelectedValue="{Binding CommentScope, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                          SelectedValuePath="Tag"
+                          SelectionChanged="CommentScope_SelectionChanged">
+                          <ComboBoxItem Content="{x:Static loc:Loc.TableCommentScopeAll}" Tag="{x:Static rt:ReportTableCommentScope.All}" />
+                          <ComboBoxItem Content="{x:Static loc:Loc.TableCommentScopeUser}" Tag="{x:Static rt:ReportTableCommentScope.User}" />
+                          <ComboBoxItem Content="{x:Static loc:Loc.TableCommentScopeGroup}" Tag="{x:Static rt:ReportTableCommentScope.Group}" />
+                        </ComboBox>
+                        <ComboBox
+                          MinWidth="140"
+                          MinHeight="26"
+                          Margin="0,0,8,0"
+                          Style="{StaticResource SpComboBox}"
+                          IsEditable="True"
+                          ItemsSource="{Binding DataContext.AuthorCandidates, RelativeSource={RelativeSource AncestorType=Window}}"
+                          Text="{Binding CommentUser, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                          Visibility="{Binding IsCommentUserScope, Converter={StaticResource BoolVisibConverter}}" />
+                        <ComboBox
+                          MinWidth="160"
+                          MinHeight="26"
+                          Style="{StaticResource SpComboBox}"
+                          DisplayMemberPath="Name"
+                          SelectedValuePath="Id"
+                          ItemsSource="{Binding DataContext.Groups, RelativeSource={RelativeSource AncestorType=Window}}"
+                          SelectedValue="{Binding CommentGroupId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                          Visibility="{Binding IsCommentGroupScope, Converter={StaticResource BoolVisibConverter}}" />
+                        <themes:ButtonIcon
+                          Style="{StaticResource OverlayIconButton}"
+                          Width="26"
+                          MinWidth="0"
+                          Height="26"
+                          IconSize="12"
+                          IconPath="{StaticResource IconAdd}"
+                          ToolTip="{x:Static loc:Loc.TableCommentDuplicateColumn}"
+                          Visibility="{Binding IsCommentsMultiInstanceColumn, Converter={StaticResource BoolVisibConverter}}"
+                          Click="DuplicateCommentColumn_Click" />
+                        <themes:ButtonIcon
+                          Margin="4,0,0,0"
+                          Style="{StaticResource OverlayIconButton}"
+                          Width="26"
+                          MinWidth="0"
+                          Height="26"
+                          IconSize="12"
+                          IconPath="{StaticResource IconDelete}"
+                          ToolTip="{x:Static loc:Loc.TableCommentRemoveColumn}"
+                          Visibility="{Binding IsCommentsMultiInstanceColumn, Converter={StaticResource BoolVisibConverter}}"
+                          Click="RemoveCommentColumn_Click" />
+                      </StackPanel>
+                      <StackPanel
+                        Margin="0,6,0,0"
+                        Orientation="Horizontal"
+                        Visibility="{Binding SupportsCommentFormat, Converter={StaticResource BoolVisibConverter}}">
+                        <CheckBox
+                          Margin="0,0,12,0"
+                          VerticalAlignment="Center"
+                          Content="{x:Static loc:Loc.TableCommentShowAuthor}"
+                          IsChecked="{Binding ShowCommentAuthor, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <CheckBox
+                          Margin="0,0,12,0"
+                          VerticalAlignment="Center"
+                          Content="{x:Static loc:Loc.TableCommentShowDate}"
+                          IsChecked="{Binding ShowCommentDate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <CheckBox
+                          VerticalAlignment="Center"
+                          Content="{x:Static loc:Loc.TableCommentShowTime}"
+                          IsChecked="{Binding ShowCommentTime, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                      </StackPanel>
                     </StackPanel>
                   </StackPanel>
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
           </DockPanel>
-
-          <StackPanel
-            Grid.Row="4"
-            Margin="0,8,0,0"
-            Orientation="Horizontal"
-            HorizontalAlignment="Left">
-            <Button
-              MinWidth="90"
-              Padding="8,3"
-              Style="{StaticResource SpSecondaryButton}"
-              Content="{x:Static loc:Loc.TableColumnMoveUp}"
-              Click="MoveUp_Click" />
-            <Button
-              MinWidth="90"
-              Margin="6,0,0,0"
-              Padding="8,3"
-              Style="{StaticResource SpSecondaryButton}"
-              Content="{x:Static loc:Loc.TableColumnMoveDown}"
-              Click="MoveDown_Click" />
-          </StackPanel>
         </Grid>
 
         <Border Grid.Row="2" Style="{StaticResource SpSettingsFooter}">

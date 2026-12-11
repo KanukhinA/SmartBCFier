@@ -15,7 +15,7 @@ Other clients usually ignore unknown files and still open the report. Smart BCFi
 | `{topic}/{viewpoint}.bcfv.sheetcam.xml` | Sidecar with Revit plan/section/sheet link (`SheetCamera`) |
 | `Documents/custom-fields.xml` | Report-level custom fields + protocol layout |
 | `Documents/tag-colors.xml` | Colors for statuses / types / priorities / labels |
-| `Documents/report-table.xml` | Table column layout + snapshot thumbnail height |
+| `Documents/report-table.xml` | Table column set **and order** + snapshot thumbnail height |
 | `documents.xml` (BCF 3.0) | Registers documents under `Documents/` (incl. custom-fields) |
 
 Plus normal schema content: `.bcfv` with `OrthogonalCamera` / `ClippingPlanes` where needed so other apps open the same place in 3D.
@@ -89,7 +89,7 @@ Canonical form:
 | Element / attribute | Role |
 |---------------------|------|
 | `<Document>` | Protocol layout (optional) |
-| `RowColorBy` | Color whole table rows by field value: `TopicStatus`, `TopicType`, `Priority`, `Labels` (omit / empty = off). Fill uses tinted colors from Settings / `tag-colors.xml` |
+| `RowColorBy` | Table row coloring from protocol layout: `TopicStatus`, `TopicType`, `Priority`, `Labels` (omit / empty = off). Written even when there are no custom fields. Value colors come from Settings / `tag-colors.xml` |
 | `<Report>` | Report field container |
 | `<Field>` | One field; element text = value |
 | `Id` | Catalog id → current name from settings |
@@ -104,7 +104,7 @@ At least one of `Id` / `Name` is required.
 - legacy fields under `<Topic>` (lifted to report level);
 - flat key–value roots, e.g. `<ProjectInfo><Date>…</Date></ProjectInfo>`.
 
-Duplicates by `Id` (or `Name`) are dropped; parse errors do not block opening. Save writes canonical `custom-fields.xml`; if there are no fields and layout was unchanged, the file is removed.
+Duplicates by `Id` (or `Name`) are dropped; parse errors do not block opening. Save writes canonical `custom-fields.xml`; if there are no fields and layout is default (including `RowColorBy` off), the file is removed. Row color / header alone still keeps the file.
 
 UI: [User guide — Custom fields](user-guide.md#custom-fields).
 
@@ -134,20 +134,38 @@ UI: [User guide — Custom fields](user-guide.md#custom-fields).
 
 ## 4. `Documents/report-table.xml`
 
-**Why:** column order/visibility and snapshot thumbnail size lived only in global settings; reopening a report created by Smart BCFier did not restore the table layout.
+**Why:** column **set**, **order**, visibility, and snapshot thumbnail size lived only in global settings; reopening a report created by Smart BCFier did not restore the table layout.
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
 <ReportTable SnapshotMaxHeight="320">
-  <Column Id="..." Kind="Title" Visible="true" Order="0"
+  <Column Id="a1b2c3..." Kind="Priority" Visible="true" Order="0"
           DisplayName="" TextAlign="Left"
-          CommentScope="All" CommentUser="" CommentGroupId="" />
+          CommentScope="All" CommentUser="" CommentGroupId=""
+          ShowCommentAuthor="true" ShowCommentDate="true" ShowCommentTime="false" />
+  <Column Id="d4e5f6..." Kind="Title" Visible="true" Order="1"
+          DisplayName="" TextAlign="Left"
+          CommentScope="All" CommentUser="" CommentGroupId=""
+          ShowCommentAuthor="true" ShowCommentDate="true" ShowCommentTime="false" />
+  <!-- … remaining columns; Order is left-to-right sequence -->
 </ReportTable>
 ```
 
-`SnapshotMaxHeight` is the table UI slider (DIP, 48–400). Protocol chrome (`<Document>` title/subtitle/flags) stays in `custom-fields.xml`.
+| Attribute | Meaning |
+|-----------|---------|
+| `SnapshotMaxHeight` (on root) | Snapshot thumbnail height in the table (DIP, 48–400) |
+| `Id` | Stable column id (needed for multiple Comments columns) |
+| `Kind` | Field type (`Title`, `Priority`, `Comments`, …) |
+| `Visible` | Whether the column is shown |
+| `Order` | Left-to-right column order (0, 1, 2, …); restored on read |
+| `DisplayName` | Custom header; empty → localized name from `Kind` / scope |
+| `TextAlign` | `Left` / `Center` / `Right` |
+| `CommentScope` / `CommentUser` / `CommentGroupId` | Comment-column filter |
+| `ShowCommentAuthor` / `ShowCommentDate` / `ShowCommentTime` | Comment line format |
 
-**Read:** applied to that BCF tab’s table; if the file is missing, the user’s global column defaults are used. Parse errors do not block opening.
+Columns are written already sorted by `Order`. Protocol chrome (`<Document>` title/subtitle/flags) stays in `custom-fields.xml`.
+
+**Read:** applies column set, order, and visibility to that BCF tab’s table; if the file is missing, the user’s global column defaults are used. Unknown/new app `Kind`s not yet in the file are appended at the end. Parse errors do not block opening.
 
 ---
 

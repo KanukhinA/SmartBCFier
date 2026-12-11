@@ -56,6 +56,10 @@ namespace Bcfier.UserControls
     private bool _tableLayoutScheduled;
     private bool _updatingTableLayout;
     private bool _snapshotSizeInit;
+    private bool _freezeWidthsScheduled;
+    private int _freezeWidthsRetries;
+    /// <summary>Ресайз колонки мышью: не трогаем высоту грида — иначе layout-петля и зависание.</summary>
+    private bool _columnResizeInProgress;
 
     /// <summary>Кнопки фильтра/сортировки в заголовке колонки.</summary>
     private sealed class ColumnHeaderChrome
@@ -87,8 +91,13 @@ namespace Bcfier.UserControls
       _columnFilter.ColumnFiltersChanged += UpdateColumnHeaderStates;
       _columnFilter.ColumnSortChanged += UpdateColumnHeaderStates;
       IssuesGrid.ItemsSource = _columnFilter.RowsView;
+      // Star→px до drag; во время drag не пересчитываем высоту грида (раньше это вешало UI).
+      IssuesGrid.PreviewMouseLeftButtonDown += IssuesGrid_PreviewMouseLeftButtonDownColumnResize;
+      IssuesGrid.PreviewMouseLeftButtonUp += IssuesGrid_PreviewMouseLeftButtonUpColumnResize;
+      IssuesGrid.LostMouseCapture += IssuesGrid_LostMouseCaptureColumnResize;
       _columns = ReportTableSettings.LoadColumns();
       AddHandler(TableCommentCell.CommentsChangedEvent, new RoutedEventHandler(OnTableCommentsChanged));
+      AddHandler(TableCommentsSnapshotCell.CommentsChangedEvent, new RoutedEventHandler(OnTableCommentsChanged));
       RebuildColumns();
       Loaded += BcfTablePanel_Loaded;
     }
@@ -307,6 +316,7 @@ namespace Bcfier.UserControls
       {
         EmptyHint.Visibility = Visibility.Visible;
         IssuesGrid.Visibility = Visibility.Collapsed;
+        UpdateAddIssueButtonLabel(null);
         SyncCustomFieldsPanel();
         ScheduleTableAddIssueLayout();
         return;
@@ -320,22 +330,51 @@ namespace Bcfier.UserControls
 
       ApplyAllRowFills();
       _columnFilter.RefreshView();
+      UpdateAddIssueButtonLabel(file);
       SyncCustomFieldsPanel();
       ScheduleTableAddIssueLayout();
     }
 
-    private void TableHost_SizeChanged(object sender, SizeChangedEventArgs e) => ScheduleTableAddIssueLayout();
+    /// <summary>
+    /// Нет отчёта или 0 замечаний — «+ отчёт»; иначе «+ замечание».
+    /// </summary>
+    private void UpdateAddIssueButtonLabel(BcfFile file)
+    {
+      if (AddIssueBtn == null)
+        return;
 
-    private void IssuesGrid_LoadingRow(object sender, DataGridRowEventArgs e) => ScheduleTableAddIssueLayout();
+      bool noIssues = file?.Issues == null || file.Issues.Count == 0;
+      if (noIssues)
+      {
+        AddIssueBtn.Content = Loc.TableAddReportLink;
+        AddIssueBtn.ToolTip = Loc.NewBcf;
+      }
+      else
+      {
+        AddIssueBtn.Content = Loc.TableAddIssueLink;
+        AddIssueBtn.ToolTip = Loc.AddIssue;
+      }
+    }
+
+    private void TableHost_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+      // Во время ресайза колонки высота/ширина ячеек плывут — откладываем до MouseUp.
+      if (_columnResizeInProgress)
+        return;
+      ScheduleTableAddIssueLayout();
+    }
 
     private void ScheduleTableAddIssueLayout()
     {
-      if (_tableLayoutScheduled)
+      if (_columnResizeInProgress || _tableLayoutScheduled)
         return;
       _tableLayoutScheduled = true;
-      Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+      // ContextIdle: не вклиниваться в каждый layout-pass ресайза/виртуализации.
+      Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
       {
         _tableLayoutScheduled = false;
+        if (_columnResizeInProgress)
+          return;
         UpdateTableAddIssueLayout();
       }));
     }
@@ -346,7 +385,8 @@ namespace Bcfier.UserControls
     /// </summary>
     private void UpdateTableAddIssueLayout()
     {
-      if (_updatingTableLayout || TableHost == null || IssuesContentRow == null || TableFillerRow == null)
+      if (_columnResizeInProgress || _updatingTableLayout
+          || TableHost == null || IssuesContentRow == null || TableFillerRow == null)
         return;
       if (TableHost.ActualHeight <= 0)
         return;
@@ -396,9 +436,13 @@ namespace Bcfier.UserControls
       if (_rows.Count == 0)
         return header + minRow;
 
+      // Выборка по индексу: ContainerFromIndex для нереализованных = null (виртуализация).
       double measuredSum = 0;
       int measuredCount = 0;
-      for (int i = 0; i < _rows.Count; i++)
+      int limit = _rows.Count;
+      const int maxSample = 48;
+      int step = limit > maxSample ? Math.Max(1, limit / maxSample) : 1;
+      for (int i = 0; i < limit; i += step)
       {
         if (IssuesGrid.ItemContainerGenerator.ContainerFromIndex(i) is DataGridRow row
             && row.ActualHeight > 0)
@@ -628,7 +672,13 @@ namespace Bcfier.UserControls
       if (file != null)
         file.HasBeenSaved = false;
 
-      if (e.OriginalSource is TableCommentCell cell && cell.DataContext is ReportTableRow row)
+      ReportTableRow row = null;
+      if (e.OriginalSource is TableCommentCell commentCell)
+        row = commentCell.DataContext as ReportTableRow;
+      else if (e.OriginalSource is TableCommentsSnapshotCell snapshotCell)
+        row = snapshotCell.DataContext as ReportTableRow;
+
+      if (row != null)
       {
         ReportTableBuilder.SyncRowTexts(row);
         _columnFilter.RefreshView();
@@ -903,6 +953,13 @@ namespace Bcfier.UserControls
           DefaultExt = ext
         };
 
+        if (!string.IsNullOrWhiteSpace(file.Fullname))
+        {
+          string folder = Path.GetDirectoryName(file.Fullname);
+          if (!string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder))
+            dialog.InitialDirectory = folder;
+        }
+
         if (dialog.ShowDialog() != true)
           return;
 
@@ -1008,6 +1065,9 @@ namespace Bcfier.UserControls
           case ReportTableColumnKind.Comments:
             IssuesGrid.Columns.Add(CreateCommentsColumn(config));
             break;
+          case ReportTableColumnKind.CommentsAndSnapshot:
+            IssuesGrid.Columns.Add(CreateCommentsSnapshotColumn(config));
+            break;
           case ReportTableColumnKind.Links:
             IssuesGrid.Columns.Add(CreateTemplateColumn(config, "LinksCellTemplate", 140));
             break;
@@ -1018,6 +1078,141 @@ namespace Bcfier.UserControls
       }
 
       UpdateColumnHeaderStates();
+      ScheduleFreezeStarColumnWidths();
+    }
+
+    /// <summary>
+    /// Star-колонки при ручном ресайзе в WPF DataGrid перераспределяют место между собой —
+    /// ширина «прыгает». После первой раскладки переводим их в пиксели по ActualWidth.
+    /// </summary>
+    private void ScheduleFreezeStarColumnWidths()
+    {
+      if (_freezeWidthsScheduled)
+        return;
+      _freezeWidthsScheduled = true;
+      _freezeWidthsRetries = 0;
+      Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(TryFreezeStarColumnWidths));
+    }
+
+    private void IssuesGrid_PreviewMouseLeftButtonDownColumnResize(object sender, MouseButtonEventArgs e)
+    {
+      // До начала drag у gripper'а — иначе первый жест ресайза всё ещё идёт по Star.
+      if (HasStarColumns())
+        FreezeStarColumnWidths();
+
+      if (!IsColumnHeaderResizeGripper(e.OriginalSource as DependencyObject))
+        return;
+
+      _columnResizeInProgress = true;
+    }
+
+    private void IssuesGrid_PreviewMouseLeftButtonUpColumnResize(object sender, MouseButtonEventArgs e) =>
+      EndColumnResizeGuard();
+
+    private void IssuesGrid_LostMouseCaptureColumnResize(object sender, MouseEventArgs e) =>
+      EndColumnResizeGuard();
+
+    private void EndColumnResizeGuard()
+    {
+      if (!_columnResizeInProgress)
+        return;
+      _columnResizeInProgress = false;
+      // Один пересчёт позиции «+ замечание» после отпускания, не на каждый DragDelta.
+      ScheduleTableAddIssueLayout();
+    }
+
+    private static bool IsColumnHeaderResizeGripper(DependencyObject source)
+    {
+      for (DependencyObject current = source; current != null; current = VisualTreeHelper.GetParent(current))
+      {
+        if (current is Thumb thumb)
+        {
+          // Стандартный шаблон DataGridColumnHeader: PART_*HeaderGripper.
+          string name = thumb.Name ?? string.Empty;
+          if (name.IndexOf("Gripper", StringComparison.OrdinalIgnoreCase) >= 0)
+            return true;
+          return FindVisualAncestor<DataGridColumnHeader>(thumb) != null;
+        }
+
+        if (current is DataGrid or DataGridColumnHeader)
+          break;
+      }
+
+      return false;
+    }
+
+    private static T FindVisualAncestor<T>(DependencyObject child) where T : DependencyObject
+    {
+      for (DependencyObject current = child; current != null; current = VisualTreeHelper.GetParent(current))
+      {
+        if (current is T match)
+          return match;
+      }
+
+      return null;
+    }
+
+    private void TryFreezeStarColumnWidths()
+    {
+      _freezeWidthsScheduled = false;
+      if (FreezeStarColumnWidths())
+        return;
+
+      // ActualWidth ещё 0 (панель скрыта / нет layout) — несколько попыток, без вечного цикла.
+      if (_freezeWidthsRetries >= 8 || _freezeWidthsScheduled)
+        return;
+      _freezeWidthsRetries++;
+      _freezeWidthsScheduled = true;
+      Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(TryFreezeStarColumnWidths));
+    }
+
+    private bool HasStarColumns()
+    {
+      if (IssuesGrid?.Columns == null)
+        return false;
+      foreach (DataGridColumn column in IssuesGrid.Columns)
+      {
+        if (column.Width.IsStar)
+          return true;
+      }
+      return false;
+    }
+
+    /// <returns>false, если колонки ещё не измерены и нужно повторить позже.</returns>
+    private bool FreezeStarColumnWidths()
+    {
+      if (IssuesGrid?.Columns == null || IssuesGrid.Columns.Count == 0)
+        return true;
+      if (!HasStarColumns())
+        return true;
+
+      int count = IssuesGrid.Columns.Count;
+      var snapshot = new double[count];
+      bool anyMeasured = false;
+      for (int i = 0; i < count; i++)
+      {
+        snapshot[i] = IssuesGrid.Columns[i].ActualWidth;
+        if (snapshot[i] > 0)
+          anyMeasured = true;
+      }
+
+      if (!anyMeasured)
+        return false;
+
+      // Сначала снимок всех ActualWidth — иначе по мере перевода Star→Pixel соседние меняются.
+      for (int i = 0; i < count; i++)
+      {
+        DataGridColumn column = IssuesGrid.Columns[i];
+        if (!column.Width.IsStar)
+          continue;
+
+        double width = snapshot[i];
+        if (width <= 0)
+          width = column.MinWidth > 0 ? column.MinWidth : 80;
+        column.Width = new DataGridLength(Math.Max(column.MinWidth, width));
+      }
+
+      return true;
     }
 
     private DataGridTextColumn CreateEditableTextColumn(
@@ -1108,6 +1303,31 @@ namespace Bcfier.UserControls
         Header = CreateColumnHeader(config.EffectiveHeader, config.Kind, config.ToHorizontalAlignment()),
         Width = new DataGridLength(1.4, DataGridLengthUnitType.Star),
         MinWidth = 160,
+        IsReadOnly = false,
+        CanUserSort = false,
+        HeaderStyle = CreateHeaderStyle(config.ToTextAlignment(), config.ToHorizontalAlignment()),
+        CellTemplate = new DataTemplate { VisualTree = factory }
+      };
+    }
+
+    private DataGridTemplateColumn CreateCommentsSnapshotColumn(ReportTableColumnConfig config)
+    {
+      var factory = new FrameworkElementFactory(typeof(TableCommentsSnapshotCell));
+      factory.SetValue(TableCommentsSnapshotCell.ColumnConfigProperty, config);
+      factory.SetValue(TableCommentsSnapshotCell.GroupsProperty, _groups);
+      factory.SetBinding(
+        TableCommentsSnapshotCell.SnapshotMaxHeightProperty,
+        new Binding(nameof(SnapshotMaxHeight))
+        {
+          Source = this,
+          Mode = BindingMode.OneWay
+        });
+
+      return new DataGridTemplateColumn
+      {
+        Header = CreateColumnHeader(config.EffectiveHeader, config.Kind, config.ToHorizontalAlignment()),
+        Width = new DataGridLength(1.8, DataGridLengthUnitType.Star),
+        MinWidth = 180,
         IsReadOnly = false,
         CanUserSort = false,
         HeaderStyle = CreateHeaderStyle(config.ToTextAlignment(), config.ToHorizontalAlignment()),
@@ -1319,7 +1539,11 @@ namespace Bcfier.UserControls
       if (e.EditingElement is TextBox textBox)
         textBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
 
-      MarkDirtyAndSync(e.Row?.Item as ReportTableRow);
+      // Sync после CommitEdit: иначе ListCollectionView ещё в EditItem и Filter падает.
+      var row = e.Row?.Item as ReportTableRow;
+      Dispatcher.BeginInvoke(
+        DispatcherPriority.Loaded,
+        new Action(() => MarkDirtyAndSync(row)));
     }
 
     private void TableCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1478,6 +1702,34 @@ namespace Bcfier.UserControls
                            ?? GetSelectedFile()?.DocumentSettings?.RowColorBy
                            ?? ReportRowColorBy.None;
       row.RowFillBrush = ReportRowConditionalFormat.TryGetFillBrush(row, by);
+    }
+
+    /// <summary>
+    /// Двойной клик по приложенной картинке (viewpoint без камеры) — открыть изображение.
+    /// Снимки с камерой обрабатывает Command (OpenAssociatedView / OpenSnapshot).
+    /// </summary>
+    private void SnapshotThumb_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+      if (e.ClickCount < 2)
+        return;
+
+      if (!(sender is FrameworkElement element))
+        return;
+
+      ViewPoint view = element is ICommandSource cmdSource
+        ? cmdSource.CommandParameter as ViewPoint
+        : null;
+      if (view == null)
+        view = element.DataContext as ViewPoint;
+
+      if (view == null || view.HasCamera || !view.HasSnapshot)
+        return;
+
+      IInputElement target = this;
+      if (Commands.OpenSnapshot.CanExecute(view, target))
+        Commands.OpenSnapshot.Execute(view, target);
+
+      e.Handled = true;
     }
 
     /// <summary>
