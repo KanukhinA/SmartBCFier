@@ -509,6 +509,35 @@ namespace Bcfier.UserControls
     private void IssuesGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
       SyncCustomFieldsPanel();
+      ScheduleFlushPendingFilterRefresh();
+    }
+
+    private void IssuesGrid_RowEditEnding(object sender, DataGridRowEditEndingEventArgs e)
+    {
+      ScheduleFlushPendingFilterRefresh();
+    }
+
+    private void ScheduleFlushPendingFilterRefresh()
+    {
+      if (!_columnFilter.HasPendingRefresh)
+        return;
+
+      // Background ниже Input: не блокирует клики/ввод и срабатывает после CommitEdit строки.
+      Dispatcher.BeginInvoke(
+        DispatcherPriority.Background,
+        new Action(() => _columnFilter.FlushPendingRefresh()));
+    }
+
+    private void CommitPendingGridEdits()
+    {
+      try
+      {
+        IssuesGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+        IssuesGrid.CommitEdit(DataGridEditingUnit.Row, true);
+      }
+      catch
+      {
+      }
     }
 
     private void DocumentBtn_Click(object sender, RoutedEventArgs e)
@@ -1123,7 +1152,7 @@ namespace Bcfier.UserControls
 
     private static bool IsColumnHeaderResizeGripper(DependencyObject source)
     {
-      for (DependencyObject current = source; current != null; current = VisualTreeHelper.GetParent(current))
+      for (DependencyObject current = source; current != null; current = GetParentObject(current))
       {
         if (current is Thumb thumb)
         {
@@ -1143,13 +1172,24 @@ namespace Bcfier.UserControls
 
     private static T FindVisualAncestor<T>(DependencyObject child) where T : DependencyObject
     {
-      for (DependencyObject current = child; current != null; current = VisualTreeHelper.GetParent(current))
+      for (DependencyObject current = child; current != null; current = GetParentObject(current))
       {
         if (current is T match)
           return match;
       }
 
       return null;
+    }
+
+    private static DependencyObject GetParentObject(DependencyObject current)
+    {
+      if (current == null)
+        return null;
+      if (current is Visual || current is System.Windows.Media.Media3D.Visual3D)
+        return VisualTreeHelper.GetParent(current) ?? LogicalTreeHelper.GetParent(current);
+      if (current is ContentElement contentElement)
+        return ContentOperations.GetParent(contentElement) ?? LogicalTreeHelper.GetParent(contentElement);
+      return LogicalTreeHelper.GetParent(current);
     }
 
     private void TryFreezeStarColumnWidths()
@@ -1481,6 +1521,7 @@ namespace Bcfier.UserControls
     {
       if (sender is not Button button || button.Tag is not ReportTableColumnKind kind)
         return;
+      CommitPendingGridEdits();
       _columnFilter.ToggleColumnSort(kind);
     }
 
@@ -1488,6 +1529,7 @@ namespace Bcfier.UserControls
     {
       if (sender is not FrameworkElement element || element.Tag is not ReportTableColumnKind kind)
         return;
+      CommitPendingGridEdits();
       _columnFilter.ToggleColumnSort(kind);
       e.Handled = true;
     }
@@ -1526,6 +1568,7 @@ namespace Bcfier.UserControls
 
     private void ApplyColumnFilter_Click(object sender, RoutedEventArgs e)
     {
+      CommitPendingGridEdits();
       if (!_columnFilter.ApplyPreparedColumnFilter())
         return;
       ColumnFilterPopup.IsOpen = false;
@@ -1539,10 +1582,10 @@ namespace Bcfier.UserControls
       if (e.EditingElement is TextBox textBox)
         textBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
 
-      // Sync после CommitEdit: иначе ListCollectionView ещё в EditItem и Filter падает.
+      // Background ниже Input: синхронизация текста после коммита ячейки без блокировки ввода.
       var row = e.Row?.Item as ReportTableRow;
       Dispatcher.BeginInvoke(
-        DispatcherPriority.Loaded,
+        DispatcherPriority.Background,
         new Action(() => MarkDirtyAndSync(row)));
     }
 

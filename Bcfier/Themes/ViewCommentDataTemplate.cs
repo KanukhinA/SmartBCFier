@@ -406,8 +406,7 @@ namespace Bcfier.Themes
           if (found is Selector list && list.SelectedItem is Markup markup)
             return markup;
         }
-        current = VisualTreeHelper.GetParent(current)
-                  ?? (current as FrameworkElement)?.Parent as DependencyObject;
+        current = GetParentObject(current);
       }
       return null;
     }
@@ -419,7 +418,7 @@ namespace Bcfier.Themes
       {
         if (current is T match)
           return match;
-        current = VisualTreeHelper.GetParent(current);
+        current = GetParentObject(current);
       }
       return null;
     }
@@ -431,10 +430,20 @@ namespace Bcfier.Themes
       {
         if (current is T match)
           return match;
-        current = VisualTreeHelper.GetParent(current)
-                  ?? (current as FrameworkElement)?.Parent as DependencyObject;
+        current = GetParentObject(current);
       }
       return null;
+    }
+
+    private static DependencyObject GetParentObject(DependencyObject current)
+    {
+      if (current == null)
+        return null;
+      if (current is Visual || current is System.Windows.Media.Media3D.Visual3D)
+        return VisualTreeHelper.GetParent(current) ?? LogicalTreeHelper.GetParent(current);
+      if (current is ContentElement contentElement)
+        return ContentOperations.GetParent(contentElement) ?? LogicalTreeHelper.GetParent(contentElement);
+      return LogicalTreeHelper.GetParent(current);
     }
 
     private static FrameworkElement FindVisualChildByName(DependencyObject parent, string name)

@@ -383,7 +383,7 @@ namespace Bcfier.UserControls
       {
         if (focused is TextBox || focused is PasswordBox || focused is ComboBox || focused is RichTextBox)
           return true;
-        focused = VisualTreeHelper.GetParent(focused);
+        focused = GetParentObject(focused);
       }
       return false;
     }
@@ -1558,7 +1558,7 @@ namespace Bcfier.UserControls
         if (current is FrameworkElement fe
             && (fe.Name == "CloseButton" || fe is ButtonIcon btn && btn.Command == Commands.CloseBcf))
           return true;
-        current = VisualTreeHelper.GetParent(current);
+        current = GetParentObject(current);
       }
       return false;
     }
@@ -1652,9 +1652,20 @@ namespace Bcfier.UserControls
       {
         if (current is T match)
           return match;
-        current = System.Windows.Media.VisualTreeHelper.GetParent(current);
+        current = GetParentObject(current);
       }
       return null;
+    }
+
+    private static DependencyObject GetParentObject(DependencyObject current)
+    {
+      if (current == null)
+        return null;
+      if (current is Visual || current is System.Windows.Media.Media3D.Visual3D)
+        return VisualTreeHelper.GetParent(current) ?? LogicalTreeHelper.GetParent(current);
+      if (current is ContentElement contentElement)
+        return ContentOperations.GetParent(contentElement) ?? LogicalTreeHelper.GetParent(contentElement);
+      return LogicalTreeHelper.GetParent(current);
     }
 
     private void CommandBinding_CanExecute(object sender, CanExecuteRoutedEventArgs e)

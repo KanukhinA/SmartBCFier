@@ -22,6 +22,7 @@ namespace Bcfier.Win
                 // Хост без Revit: Windows login. BCFusername читает BcfAuthorContext первым.
                 BcfAuthorContext.GetCurrentAuthor = () => Utils.GetWindowsUsername();
                 BcfHostCapabilities.ConfigureStandaloneWin();
+                BcfFileAssociation.EnsureRegistered();
             }
             catch (Exception ex)
             {

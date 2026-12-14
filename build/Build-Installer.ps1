@@ -87,12 +87,26 @@ if (Test-Path $openConfig) {
 $registry = @"
 [Registry]
 Root: HKCU; Subkey: "Software\Classes\.bcf"; ValueType: string; ValueName: ""; ValueData: "SmartBcfier.Bcf"; Flags: uninsdeletevalue; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\Classes\.bcf\OpenWithProgids"; ValueType: string; ValueName: "SmartBcfier.Bcf"; ValueData: ""; Flags: uninsdeletevalue; Components: $openComponentsExpr
 Root: HKCU; Subkey: "Software\Classes\.bcfzip"; ValueType: string; ValueName: ""; ValueData: "SmartBcfier.Bcf"; Flags: uninsdeletevalue; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\Classes\.bcfzip\OpenWithProgids"; ValueType: string; ValueName: "SmartBcfier.Bcf"; ValueData: ""; Flags: uninsdeletevalue; Components: $openComponentsExpr
 Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf"; ValueType: string; ValueName: ""; ValueData: "BCF File"; Flags: uninsdeletekey; Components: $openComponentsExpr
 Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icon.ico"; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf\Application"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#MyAppName}"; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf\Application"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: "{app}\icon.ico"; Components: $openComponentsExpr
 Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SmartBcfier.Open.exe"" ""%1"""; Components: $openComponentsExpr
 Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf\shell\OpenInRevit"; ValueType: string; ValueName: ""; ValueData: "Open in Revit / Открыть в Revit"; Components: $openComponentsExpr
 Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf\shell\OpenInRevit\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SmartBcfier.Open.exe"" ""%1"""; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\Classes\Applications\SmartBcfier.Open.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#MyAppName}"; Flags: uninsdeletekey; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\Classes\Applications\SmartBcfier.Open.exe\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icon.ico"; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\Classes\Applications\SmartBcfier.Open.exe\SupportedTypes"; ValueType: string; ValueName: ".bcf"; ValueData: ""; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\Classes\Applications\SmartBcfier.Open.exe\SupportedTypes"; ValueType: string; ValueName: ".bcfzip"; ValueData: ""; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\Classes\Applications\SmartBcfier.Open.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SmartBcfier.Open.exe"" ""%1"""; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\SmartBCFier\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#MyAppName}"; Flags: uninsdeletekey; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\SmartBCFier\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Smart BCFier — BIM Collaboration Format (BCF)"; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\SmartBCFier\Capabilities\FileAssociations"; ValueType: string; ValueName: ".bcf"; ValueData: "SmartBcfier.Bcf"; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\SmartBCFier\Capabilities\FileAssociations"; ValueType: string; ValueName: ".bcfzip"; ValueData: "SmartBcfier.Bcf"; Components: $openComponentsExpr
+Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "SmartBCFier"; ValueData: "Software\SmartBCFier\Capabilities"; Flags: uninsdeletevalue; Components: $openComponentsExpr
 "@
 
 $iconPath = Join-Path $root "Assets\icon.ico"
@@ -157,6 +171,7 @@ WizardImageFile=$bannerPath
 PrivilegesRequired=lowest
 UninstallDisplayIcon={app}\icon.ico
 ArchitecturesInstallIn64BitMode=x64compatible
+ChangesAssociations=yes
 
 [Languages]
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"

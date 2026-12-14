@@ -1,7 +1,7 @@
 ; Maintained template; prefer regenerating via build/Build-Installer.ps1
 ; Paths are relative to this .iss file (InnoSetup\).
 #define MyAppName      "Smart BCFier"
-#define MyAppVersion   "1.1.0"
+#define MyAppVersion   "1.1.1"
 #define MyAppPublisher "Kanukhin A."
 #define MyAppExeName   "BCFier.Win.exe"
 
@@ -26,6 +26,7 @@ WizardImageFile=..\Assets\bcfier-banner.bmp
 PrivilegesRequired=lowest
 UninstallDisplayIcon={app}\icon.ico
 ArchitecturesInstallIn64BitMode=x64compatible
+ChangesAssociations=yes
 
 [Languages]
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
@@ -96,12 +97,26 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 [Registry]
 ; Двойной клик / «Открыть с помощью» → SmartBcfier.Open (выбор Revit или Viewer)
 Root: HKCU; Subkey: "Software\Classes\.bcf"; ValueType: string; ValueName: ""; ValueData: "SmartBcfier.Bcf"; Flags: uninsdeletevalue; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
+Root: HKCU; Subkey: "Software\Classes\.bcf\OpenWithProgids"; ValueType: string; ValueName: "SmartBcfier.Bcf"; ValueData: ""; Flags: uninsdeletevalue; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
 Root: HKCU; Subkey: "Software\Classes\.bcfzip"; ValueType: string; ValueName: ""; ValueData: "SmartBcfier.Bcf"; Flags: uninsdeletevalue; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
+Root: HKCU; Subkey: "Software\Classes\.bcfzip\OpenWithProgids"; ValueType: string; ValueName: "SmartBcfier.Bcf"; ValueData: ""; Flags: uninsdeletevalue; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
 Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf"; ValueType: string; ValueName: ""; ValueData: "BCF File"; Flags: uninsdeletekey; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
 Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icon.ico"; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
+Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf\Application"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#MyAppName}"; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
+Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf\Application"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: "{app}\icon.ico"; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
 Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SmartBcfier.Open.exe"" ""%1"""; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
 Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf\shell\OpenInRevit"; ValueType: string; ValueName: ""; ValueData: "Open in Revit / Открыть в Revit"; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
 Root: HKCU; Subkey: "Software\Classes\SmartBcfier.Bcf\shell\OpenInRevit\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SmartBcfier.Open.exe"" ""%1"""; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
+Root: HKCU; Subkey: "Software\Classes\Applications\SmartBcfier.Open.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#MyAppName}"; Flags: uninsdeletekey; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
+Root: HKCU; Subkey: "Software\Classes\Applications\SmartBcfier.Open.exe\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icon.ico"; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
+Root: HKCU; Subkey: "Software\Classes\Applications\SmartBcfier.Open.exe\SupportedTypes"; ValueType: string; ValueName: ".bcf"; ValueData: ""; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
+Root: HKCU; Subkey: "Software\Classes\Applications\SmartBcfier.Open.exe\SupportedTypes"; ValueType: string; ValueName: ".bcfzip"; ValueData: ""; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
+Root: HKCU; Subkey: "Software\Classes\Applications\SmartBcfier.Open.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SmartBcfier.Open.exe"" ""%1"""; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
+Root: HKCU; Subkey: "Software\SmartBCFier\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#MyAppName}"; Flags: uninsdeletekey; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
+Root: HKCU; Subkey: "Software\SmartBCFier\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Smart BCFier — BIM Collaboration Format (BCF)"; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
+Root: HKCU; Subkey: "Software\SmartBCFier\Capabilities\FileAssociations"; ValueType: string; ValueName: ".bcf"; ValueData: "SmartBcfier.Bcf"; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
+Root: HKCU; Subkey: "Software\SmartBCFier\Capabilities\FileAssociations"; ValueType: string; ValueName: ".bcfzip"; ValueData: "SmartBcfier.Bcf"; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
+Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "SmartBCFier"; ValueData: "Software\SmartBCFier\Capabilities"; Flags: uninsdeletevalue; Components: revit2022 or revit2023 or revit2025 or revit2026 or standalone
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent; Components: standalone

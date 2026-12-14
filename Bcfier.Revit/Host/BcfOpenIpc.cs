@@ -47,6 +47,7 @@ namespace Bcfier.Revit.Host
           Name = "BCFier.BcfOpenIpc"
         };
         _listenerThread.Start();
+        Bcfier.Data.Utils.BcfFileAssociation.EnsureRegistered();
         Log("Start pipe=" + _pipeName);
       }
     }

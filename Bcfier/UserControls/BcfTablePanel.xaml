@@ -783,7 +783,8 @@
             Background="Transparent"
             VerticalAlignment="Top"
             SelectionChanged="IssuesGrid_SelectionChanged"
-            CellEditEnding="IssuesGrid_CellEditEnding" />
+            CellEditEnding="IssuesGrid_CellEditEnding"
+            RowEditEnding="IssuesGrid_RowEditEnding" />
 
           <TextBlock
             x:Name="EmptyHint"
