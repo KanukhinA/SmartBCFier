@@ -5,6 +5,17 @@ All notable changes to Smart BCFier are documented here.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: `Major.Minor.Patch` (patch releases for day-to-day fixes and improvements).
 
+## [1.1.1] — 2026-12-14
+
+### Fixed
+
+- Report table UI freeze (infinite `DispatcherPriority.Loaded` loop starving input) when editing cells (Title, Status, Description, etc.) within the same row.
+- `InvalidOperationException` in `VisualTreeHelper.GetParent` when right-clicking or clicking on `System.Windows.Documents.Run` inside tabs, table cells, or comments.
+
+### Added
+
+- Automatic `.bcf` / `.bcfzip` file association for Smart BCFier in Windows 10/11 (`ChangesAssociations=yes`, `OpenWithProgids`, `Applications`, `Capabilities`, `RegisteredApplications`) plus idempotent HKCU registration on startup.
+
 ## [1.1.0] — 2026-12-11
 
 ### Added
@@ -74,6 +85,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: `Ma
 
 - First public release of Smart BCFier (Revit 2022 / 2023 / 2025 / 2026 add-in, Windows Viewer, Setup installer).
 
+[1.1.1]: https://github.com/KanukhinA/SmartBCFier/releases/tag/v1.1.1
 [1.1.0]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v1.1.0
 [1.0.26]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.26.0
 [1.0.25]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.25.0

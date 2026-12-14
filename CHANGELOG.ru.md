@@ -5,6 +5,17 @@
 
 Формат близкий к [Keep a Changelog](https://keepachangelog.com/). Версии: `Major.Minor.Patch` (patch — обычные правки и улучшения).
 
+## [1.1.1] — 2026-12-14
+
+### Исправлено
+
+- Зависание таблицы замечаний и Revit (бесконечный цикл `DispatcherPriority.Loaded`, блокирующий ввод) при редактировании ячеек в одной строке (Заголовок, Статус, Описание и др.).
+- `InvalidOperationException` в `VisualTreeHelper.GetParent` при клике/правом клике по `System.Windows.Documents.Run` внутри вкладок, таблицы и комментариев.
+
+### Добавлено
+
+- Автоматическое сопоставление форматов `.bcf` / `.bcfzip` с Smart BCFier в Windows 10/11 (`ChangesAssociations=yes`, `OpenWithProgids`, `Applications`, `Capabilities`, `RegisteredApplications`) и идемпотентная регистрация в `HKCU` при запуске.
+
 ## [1.1.0] — 2026-12-11
 
 ### Добавлено
@@ -74,6 +85,7 @@
 
 - Первый публичный релиз Smart BCFier (add-in Revit 2022 / 2023 / 2025 / 2026, Windows Viewer, установщик Setup).
 
+[1.1.1]: https://github.com/KanukhinA/SmartBCFier/releases/tag/v1.1.1
 [1.1.0]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v1.1.0
 [1.0.26]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.26.0
 [1.0.25]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.25.0
