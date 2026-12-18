@@ -5,6 +5,18 @@
 
 Формат близкий к [Keep a Changelog](https://keepachangelog.com/). Версии: `Major.Minor.Patch` (patch — обычные правки и улучшения).
 
+## [1.1.2] — 2026-12-18
+
+### Изменено
+
+- Windows Viewer: Id элементов и ссылки на виды показываются как обычный текст, без обращения к Revit.
+
+### Исправлено
+
+- Windows Viewer: необработанные ошибки UI перехватываются, приложение не закрывается.
+- Табличный режим: при удалении замечания строка удаляется точечно с сохранением текущей позиции прокрутки.
+- Табличный режим: при добавлении нового замечания таблица автоматически прокручивается к новой строке и сразу переводит фокус в поле ввода (Заголовок / Описание).
+
 ## [1.1.1] — 2026-12-14
 
 ### Исправлено
@@ -85,6 +97,7 @@
 
 - Первый публичный релиз Smart BCFier (add-in Revit 2022 / 2023 / 2025 / 2026, Windows Viewer, установщик Setup).
 
+[1.1.2]: https://github.com/KanukhinA/SmartBCFier/releases/tag/v1.1.2
 [1.1.1]: https://github.com/KanukhinA/SmartBCFier/releases/tag/v1.1.1
 [1.1.0]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v1.1.0
 [1.0.26]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.26.0

@@ -863,7 +863,12 @@ namespace Bcfier.UserControls
           dialog.Show();
         }
         else
-          Process.Start(view.SnapshotPath);
+        {
+          Process.Start(new ProcessStartInfo(view.SnapshotPath)
+          {
+            UseShellExecute = true
+          });
+        }
       }
       catch (System.Exception ex1)
       {
@@ -891,6 +896,13 @@ namespace Bcfier.UserControls
       {
         ExceptionUi.Show(ex1);
       }
+    }
+
+    private void CanExecuteSelectInModel(object sender, CanExecuteRoutedEventArgs e)
+    {
+      e.CanExecute = BcfHostCapabilities.SupportsSelectInModel
+        && ComponentListHost.SelectInModel != null
+        && e.Parameter != null;
     }
 
     private void OnSelectComponent(object sender, ExecutedRoutedEventArgs e)

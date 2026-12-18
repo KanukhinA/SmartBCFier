@@ -38,7 +38,7 @@ namespace Bcfier.ReportTable
       return rows;
     }
 
-    private static ReportTableRow BuildRow(Markup issue, int rowNumber)
+    public static ReportTableRow BuildRow(Markup issue, int rowNumber)
     {
       Topic topic = issue.Topic;
       var snapshots = new List<string>();

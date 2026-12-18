@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Xml.Serialization;
 using Bcfier.Bcf;
+using Bcfier.Data;
 
 namespace Bcfier.Bcf.Bcf2
 {
@@ -68,13 +69,17 @@ namespace Bcfier.Bcf.Bcf2
     }
 
     /// <summary>
-    /// Можно выделить в модели: найденный LinkedElementId или числовой AuthoringToolId из текста BCF.
+    /// Можно выделить в модели (только Revit): LinkedElementId или числовой AuthoringToolId.
+    /// В Windows Viewer всегда false — Id не кликабельны.
     /// </summary>
     [XmlIgnore]
     public bool CanSelectInModel
     {
       get
       {
+        if (!BcfHostCapabilities.SupportsSelectInModel)
+          return false;
+
         if (_linkedElementId > 0)
           return true;
 

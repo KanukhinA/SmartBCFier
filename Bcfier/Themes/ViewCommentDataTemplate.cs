@@ -10,6 +10,7 @@ using System.Windows.Media;
 using Bcfier.Bcf;
 using Bcfier.Bcf.Bcf2;
 using Bcfier.Data;
+using Bcfier.Data.Utils;
 using Bcfier.Localization;
 using Bcfier.UserControls;
 
@@ -49,28 +50,36 @@ namespace Bcfier.Themes
     /// </summary>
     private void ViewpointImage_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-      if (e.ClickCount < 2)
-        return;
+      try
+      {
+        if (e.ClickCount < 2)
+          return;
 
-      if (!(sender is FrameworkElement element))
-        return;
+        if (!(sender is FrameworkElement element))
+          return;
 
-      ViewPoint view = element is ICommandSource cmdSource
-        ? cmdSource.CommandParameter as ViewPoint
-        : null;
-      if (view == null && element.DataContext is ViewComment viewComment)
-        view = viewComment.Viewpoint;
-      if (view == null)
-        view = element.DataContext as ViewPoint;
+        ViewPoint view = element is ICommandSource cmdSource
+          ? cmdSource.CommandParameter as ViewPoint
+          : null;
+        if (view == null && element.DataContext is ViewComment viewComment)
+          view = viewComment.Viewpoint;
+        if (view == null)
+          view = element.DataContext as ViewPoint;
 
-      if (view == null || view.HasCamera || !view.HasSnapshot)
-        return;
+        if (view == null || view.HasCamera || !view.HasSnapshot)
+          return;
 
-      var target = FindAncestorElement<BcfierPanel>(element) ?? element;
-      if (Commands.OpenSnapshot.CanExecute(view, target))
-        Commands.OpenSnapshot.Execute(view, target);
+        var target = FindAncestorElement<BcfierPanel>(element) ?? (IInputElement)element;
+        if (Commands.OpenSnapshot.CanExecute(view, target))
+          Commands.OpenSnapshot.Execute(view, target);
 
-      e.Handled = true;
+        e.Handled = true;
+      }
+      catch (Exception ex)
+      {
+        e.Handled = true;
+        ExceptionUi.Show(ex);
+      }
     }
 
     /// <summary>
@@ -270,11 +279,18 @@ namespace Bcfier.Themes
         text = textBlock.Text;
 
       text = text ?? string.Empty;
-      IReadOnlyList<BcfViewpointComponents.ElementIdTextHint> hints =
-        BcfViewpointComponents.ParseElementIdTextHints(text);
-
       textBlock.Text = null;
       textBlock.Inlines.Clear();
+
+      // Windows Viewer: Id только как текст, без ссылок на модель.
+      if (!BcfHostCapabilities.SupportsSelectInModel)
+      {
+        textBlock.Inlines.Add(new Run(text));
+        return;
+      }
+
+      IReadOnlyList<BcfViewpointComponents.ElementIdTextHint> hints =
+        BcfViewpointComponents.ParseElementIdTextHints(text);
 
       if (hints.Count == 0)
       {
@@ -296,6 +312,7 @@ namespace Bcfier.Themes
           TextDecorations = TextDecorations.Underline
         };
         link.Click += CommentElementLink_OnClick;
+        link.RequestNavigate += (_, args) => args.Handled = true;
         textBlock.Inlines.Add(link);
         lastIndex = hint.Index + hint.Length;
       }
@@ -307,18 +324,28 @@ namespace Bcfier.Themes
     private static void CommentElementLink_OnClick(object sender, RoutedEventArgs e)
     {
       e.Handled = true;
-      if (!(sender is Hyperlink link) || !(link.Tag is int elementId) || elementId <= 0)
-        return;
-
-      bool append = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
-      var panel = FindAncestorElement<BcfierPanel>(link);
-      if (panel != null && Commands.SelectComponent.CanExecute(elementId, panel))
+      try
       {
-        Commands.SelectComponent.Execute(elementId, panel);
-        return;
-      }
+        if (!(sender is Hyperlink link) || !(link.Tag is int elementId) || elementId <= 0)
+          return;
 
-      ComponentListHost.SelectInModel?.Invoke(new List<ModelSelectTarget> { ModelSelectTarget.Host(elementId) }, append);
+        if (!BcfHostCapabilities.SupportsSelectInModel || ComponentListHost.SelectInModel == null)
+          return;
+
+        bool append = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
+        var panel = FindAncestorElement<BcfierPanel>(link);
+        if (panel != null && Commands.SelectComponent.CanExecute(elementId, panel))
+        {
+          Commands.SelectComponent.Execute(elementId, panel);
+          return;
+        }
+
+        ComponentListHost.SelectInModel.Invoke(new List<ModelSelectTarget> { ModelSelectTarget.Host(elementId) }, append);
+      }
+      catch (Exception ex)
+      {
+        ExceptionUi.Show(ex);
+      }
     }
 
     /// <summary>
@@ -439,11 +466,25 @@ namespace Bcfier.Themes
     {
       if (current == null)
         return null;
-      if (current is Visual || current is System.Windows.Media.Media3D.Visual3D)
-        return VisualTreeHelper.GetParent(current) ?? LogicalTreeHelper.GetParent(current);
-      if (current is ContentElement contentElement)
-        return ContentOperations.GetParent(contentElement) ?? LogicalTreeHelper.GetParent(contentElement);
-      return LogicalTreeHelper.GetParent(current);
+      try
+      {
+        if (current is ContentElement contentElement)
+          return ContentOperations.GetParent(contentElement) ?? LogicalTreeHelper.GetParent(contentElement);
+        if (current is Visual || current is System.Windows.Media.Media3D.Visual3D)
+          return VisualTreeHelper.GetParent(current) ?? LogicalTreeHelper.GetParent(current);
+        return LogicalTreeHelper.GetParent(current);
+      }
+      catch
+      {
+        try
+        {
+          return LogicalTreeHelper.GetParent(current);
+        }
+        catch
+        {
+          return null;
+        }
+      }
     }
 
     private static FrameworkElement FindVisualChildByName(DependencyObject parent, string name)

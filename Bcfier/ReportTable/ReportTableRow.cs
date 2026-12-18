@@ -12,11 +12,22 @@ namespace Bcfier.ReportTable
   /// <summary>Строка табличного режима: одно замечание BCF.</summary>
   public sealed class ReportTableRow : INotifyPropertyChanged
   {
+    private int _rowNumber;
     private Brush _rowFillBrush;
 
     public event PropertyChangedEventHandler PropertyChanged;
 
-    public int RowNumber { get; set; }
+    public int RowNumber
+    {
+      get => _rowNumber;
+      set
+      {
+        if (_rowNumber == value)
+          return;
+        _rowNumber = value;
+        OnPropertyChanged();
+      }
+    }
 
     /// <summary>Исходное замечание (для команд добавления вида/снимка).</summary>
     public Markup Issue { get; set; }

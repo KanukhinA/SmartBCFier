@@ -56,8 +56,8 @@
     <!--<CommandBinding Command="data:Commands.OpenView" Executed="OnOpenView" />-->
     <CommandBinding Command="data:Commands.OpenSnapshot" Executed="OnOpenSnapshot" />
     <CommandBinding Command="data:Commands.OpenComponents" Executed="OnOpenComponents" />
-    <CommandBinding Command="data:Commands.SelectComponent" Executed="OnSelectComponent" />
-    <CommandBinding Command="data:Commands.SelectViewpointComponents" Executed="OnSelectViewpointComponents" />
+    <CommandBinding Command="data:Commands.SelectComponent" CanExecute="CanExecuteSelectInModel" Executed="OnSelectComponent" />
+    <CommandBinding Command="data:Commands.SelectViewpointComponents" CanExecute="CanExecuteSelectInModel" Executed="OnSelectViewpointComponents" />
     <CommandBinding Command="data:Commands.CloseBcf" Executed="OnCloseBcf" />
   </UserControl.CommandBindings>
   <Grid Background="{StaticResource SpBrush.Surface}">

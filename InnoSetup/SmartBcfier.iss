@@ -1,7 +1,7 @@
 ; Maintained template; prefer regenerating via build/Build-Installer.ps1
 ; Paths are relative to this .iss file (InnoSetup\).
 #define MyAppName      "Smart BCFier"
-#define MyAppVersion   "1.1.1"
+#define MyAppVersion   "1.1.2"
 #define MyAppPublisher "Kanukhin A."
 #define MyAppExeName   "BCFier.Win.exe"
 

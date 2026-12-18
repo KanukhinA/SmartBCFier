@@ -5,6 +5,18 @@ All notable changes to Smart BCFier are documented here.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: `Major.Minor.Patch` (patch releases for day-to-day fixes and improvements).
 
+## [1.1.2] — 2026-12-18
+
+### Changed
+
+- Windows Viewer: element Id and model view links are plain text; they no longer try to talk to Revit.
+
+### Fixed
+
+- Windows Viewer: unhandled UI errors are caught so the app stays open.
+- Report table: deleting an issue now removes the row in place and preserves scroll position instead of jumping away.
+- Report table: adding a new issue automatically scrolls to the new row and focuses the first editable field (Title / Description) for immediate input.
+
 ## [1.1.1] — 2026-12-14
 
 ### Fixed
@@ -85,6 +97,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: `Ma
 
 - First public release of Smart BCFier (Revit 2022 / 2023 / 2025 / 2026 add-in, Windows Viewer, Setup installer).
 
+[1.1.2]: https://github.com/KanukhinA/SmartBCFier/releases/tag/v1.1.2
 [1.1.1]: https://github.com/KanukhinA/SmartBCFier/releases/tag/v1.1.1
 [1.1.0]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v1.1.0
 [1.0.26]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v.1.0.26.0

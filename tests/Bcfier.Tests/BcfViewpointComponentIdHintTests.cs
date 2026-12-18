@@ -2,6 +2,7 @@ using System;
 using System.Collections.ObjectModel;
 using Bcfier.Bcf;
 using Bcfier.Bcf.Bcf2;
+using Bcfier.Data;
 using Bcfier.Data.Utils;
 using Xunit;
 
@@ -160,8 +161,19 @@ namespace Bcfier.Tests
             Assert.Equal("222", firstB.AuthoringToolId);
             Assert.Equal("333", secondA.AuthoringToolId);
             Assert.Equal("444", secondB.AuthoringToolId);
-            Assert.True(firstA.CanSelectInModel);
             Assert.Equal(111, firstA.LinkedElementId);
+
+            BcfHostCapabilities.ConfigureRevit();
+            try
+            {
+                Assert.True(firstA.CanSelectInModel);
+            }
+            finally
+            {
+                BcfHostCapabilities.ConfigureStandaloneWin();
+            }
+
+            Assert.False(firstA.CanSelectInModel);
         }
 
         [Fact]

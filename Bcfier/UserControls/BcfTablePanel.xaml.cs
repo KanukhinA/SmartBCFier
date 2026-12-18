@@ -60,6 +60,8 @@ namespace Bcfier.UserControls
     private int _freezeWidthsRetries;
     /// <summary>Ресайз колонки мышью: не трогаем высоту грида — иначе layout-петля и зависание.</summary>
     private bool _columnResizeInProgress;
+    private ReportTableRow _pendingFocusRow;
+    private bool _focusNewRowScheduled;
 
     /// <summary>Кнопки фильтра/сортировки в заголовке колонки.</summary>
     private sealed class ColumnHeaderChrome
@@ -289,7 +291,224 @@ namespace Bcfier.UserControls
 
     private void SelectedIssues_CollectionChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
+      if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Remove
+          && e.OldItems != null
+          && e.OldItems.Count > 0
+          && ReferenceEquals(GetSelectedFile(), _layoutSourceFile))
+      {
+        RemoveRowsInPlace(e.OldItems.OfType<Markup>());
+        return;
+      }
+
+      if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add
+          && e.NewItems != null
+          && e.NewItems.Count > 0
+          && ReferenceEquals(GetSelectedFile(), _layoutSourceFile))
+      {
+        AddRowsInPlace(e.NewItems.OfType<Markup>());
+        return;
+      }
+
       RefreshRows();
+    }
+
+    /// <summary>
+    /// Добавляет новые строки в _rows точечно (без пересоздания таблицы)
+    /// и прокручивает/фокусирует таблицу на новом замечании для сразу доступного ввода.
+    /// </summary>
+    private void AddRowsInPlace(IEnumerable<Markup> addedIssues)
+    {
+      BcfFile file = GetSelectedFile();
+      if (file == null)
+      {
+        RefreshRows();
+        return;
+      }
+
+      List<Markup> list = addedIssues.Where(x => x?.Topic != null).ToList();
+      if (list.Count == 0)
+        return;
+
+      EmptyHint.Visibility = Visibility.Collapsed;
+      IssuesGrid.Visibility = Visibility.Visible;
+
+      ReportTableRow lastAdded = null;
+      foreach (Markup issue in list)
+      {
+        if (_rows.Any(r => ReferenceEquals(r.Issue, issue)))
+          continue;
+
+        ReportTableRow row = ReportTableBuilder.BuildRow(issue, _rows.Count + 1);
+        ApplyRowFill(row);
+        _rows.Add(row);
+        lastAdded = row;
+      }
+
+      if (lastAdded == null)
+        return;
+
+      _columnFilter.RefreshView();
+      UpdateAddIssueButtonLabel(file);
+      SyncCustomFieldsPanel();
+      ScheduleTableAddIssueLayout();
+      ScheduleFocusNewRow(lastAdded);
+    }
+
+    private void ScheduleFocusNewRow(ReportTableRow row)
+    {
+      if (row == null)
+        return;
+
+      _pendingFocusRow = row;
+      if (_focusNewRowScheduled)
+        return;
+
+      _focusNewRowScheduled = true;
+      Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+      {
+        _focusNewRowScheduled = false;
+        ReportTableRow target = _pendingFocusRow;
+        _pendingFocusRow = null;
+        FocusRowForEditing(target);
+      }));
+    }
+
+    private void FocusRowForEditing(ReportTableRow target)
+    {
+      if (target == null || IssuesGrid == null || !IsVisible)
+        return;
+      if (!IssuesGrid.Items.Contains(target))
+        return;
+
+      try
+      {
+        DataGridColumn editCol = FindPreferredEditColumn();
+        IssuesGrid.SelectedItem = target;
+        if (editCol != null)
+          IssuesGrid.ScrollIntoView(target, editCol);
+        else
+          IssuesGrid.ScrollIntoView(target);
+
+        IssuesGrid.UpdateLayout();
+
+        // Прокрутить вниз до конца, если строка оказалась последней и частично скрыта.
+        if (IssuesGrid.Items.IndexOf(target) == IssuesGrid.Items.Count - 1)
+          FindIssuesGridScrollViewer()?.ScrollToBottom();
+
+        Window hostWindow = Window.GetWindow(this);
+        if (hostWindow != null && !hostWindow.IsActive)
+          return;
+
+        if (editCol == null)
+          return;
+
+        IssuesGrid.CurrentCell = new DataGridCellInfo(target, editCol);
+        if (IssuesGrid.ItemContainerGenerator.ContainerFromItem(target) is not DataGridRow rowContainer)
+          return;
+
+        rowContainer.BringIntoView();
+        int colIndex = IssuesGrid.Columns.IndexOf(editCol);
+        if (colIndex < 0)
+          return;
+
+        var presenter = FindVisualDescendant<DataGridCellsPresenter>(rowContainer);
+        if (presenter == null)
+          return;
+
+        if (presenter.ItemContainerGenerator.ContainerFromIndex(colIndex) is not DataGridCell cell)
+          return;
+
+        cell.Focus();
+
+        if (editCol is DataGridTextColumn)
+        {
+          IssuesGrid.BeginEdit();
+          if (FindVisualDescendant<TextBox>(cell) is TextBox editBox)
+          {
+            editBox.Focus();
+            editBox.SelectAll();
+          }
+        }
+        else if (FindVisualDescendant<TextBox>(cell) is TextBox templateBox)
+        {
+          templateBox.Focus();
+          templateBox.SelectAll();
+        }
+      }
+      catch
+      {
+        // автофокус не критичен
+      }
+    }
+
+    private DataGridColumn FindPreferredEditColumn()
+    {
+      if (IssuesGrid?.Columns == null || IssuesGrid.Columns.Count == 0)
+        return null;
+
+      List<ReportTableColumnConfig> visible = GetVisibleColumns();
+      ReportTableColumnKind[] preferredOrder =
+      {
+        ReportTableColumnKind.Title,
+        ReportTableColumnKind.TitleAndSnapshot,
+        ReportTableColumnKind.Description,
+        ReportTableColumnKind.DescriptionAndSnapshot
+      };
+
+      foreach (ReportTableColumnKind preferred in preferredOrder)
+      {
+        int idx = visible.FindIndex(c => c.Kind == preferred);
+        if (idx >= 0 && idx + 1 < IssuesGrid.Columns.Count)
+          return IssuesGrid.Columns[idx + 1];
+      }
+
+      foreach (DataGridColumn col in IssuesGrid.Columns)
+      {
+        if (!col.IsReadOnly)
+          return col;
+      }
+
+      return IssuesGrid.Columns[0];
+    }
+
+    /// <summary>
+    /// Удаляет строки из _rows точечно (без Clear/пересоздания всех строк),
+    /// сохраняя текущую позицию прокрутки таблицы.
+    /// </summary>
+    private void RemoveRowsInPlace(IEnumerable<Markup> removedIssues)
+    {
+      var removedSet = new HashSet<Markup>(removedIssues.Where(x => x != null));
+      if (removedSet.Count == 0)
+        return;
+
+      ScrollViewer sv = FindIssuesGridScrollViewer();
+      double savedV = sv?.VerticalOffset ?? 0;
+      double savedH = sv?.HorizontalOffset ?? 0;
+      bool hadScroll = sv != null;
+
+      bool anyRemoved = false;
+      for (int i = _rows.Count - 1; i >= 0; i--)
+      {
+        if (_rows[i]?.Issue != null && removedSet.Contains(_rows[i].Issue))
+        {
+          _rows.RemoveAt(i);
+          anyRemoved = true;
+        }
+      }
+
+      if (!anyRemoved)
+        return;
+
+      for (int i = 0; i < _rows.Count; i++)
+        _rows[i].RowNumber = i + 1;
+
+      BcfFile file = GetSelectedFile();
+      UpdateAddIssueButtonLabel(file);
+      SyncCustomFieldsPanel();
+      ScheduleTableAddIssueLayout();
+
+      if (hadScroll)
+        RestoreGridScroll(savedV, savedH);
     }
 
     private void SelectedFile_PropertyChanged(object sender, PropertyChangedEventArgs e)
@@ -305,6 +524,21 @@ namespace Bcfier.UserControls
     {
       BcfFile selectedBeforeLayout = GetSelectedFile();
       bool fileChanged = !ReferenceEquals(selectedBeforeLayout, _layoutSourceFile);
+
+      double savedV = 0;
+      double savedH = 0;
+      bool restoreScroll = false;
+      if (!fileChanged)
+      {
+        ScrollViewer sv = FindIssuesGridScrollViewer();
+        if (sv != null && (sv.VerticalOffset > 0 || sv.HorizontalOffset > 0))
+        {
+          savedV = sv.VerticalOffset;
+          savedH = sv.HorizontalOffset;
+          restoreScroll = true;
+        }
+      }
+
       ApplyLayoutIfFileChanged();
       SubscribeSelectedFile();
       _rows.Clear();
@@ -333,6 +567,49 @@ namespace Bcfier.UserControls
       UpdateAddIssueButtonLabel(file);
       SyncCustomFieldsPanel();
       ScheduleTableAddIssueLayout();
+
+      if (restoreScroll)
+        RestoreGridScroll(savedV, savedH);
+    }
+
+    private ScrollViewer FindIssuesGridScrollViewer()
+    {
+      if (IssuesGrid == null)
+        return null;
+      return FindVisualDescendant<ScrollViewer>(IssuesGrid);
+    }
+
+    private static T FindVisualDescendant<T>(DependencyObject root) where T : DependencyObject
+    {
+      if (root == null)
+        return null;
+
+      int count = VisualTreeHelper.GetChildrenCount(root);
+      for (int i = 0; i < count; i++)
+      {
+        DependencyObject child = VisualTreeHelper.GetChild(root, i);
+        if (child is T match)
+          return match;
+        T nested = FindVisualDescendant<T>(child);
+        if (nested != null)
+          return nested;
+      }
+
+      return null;
+    }
+
+    private void RestoreGridScroll(double verticalOffset, double horizontalOffset)
+    {
+      Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+      {
+        ScrollViewer sv = FindIssuesGridScrollViewer();
+        if (sv == null)
+          return;
+        double targetV = Math.Max(0, Math.Min(verticalOffset, sv.ScrollableHeight));
+        double targetH = Math.Max(0, Math.Min(horizontalOffset, sv.ScrollableWidth));
+        sv.ScrollToVerticalOffset(targetV);
+        sv.ScrollToHorizontalOffset(targetH);
+      }));
     }
 
     /// <summary>
@@ -1753,26 +2030,34 @@ namespace Bcfier.UserControls
     /// </summary>
     private void SnapshotThumb_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-      if (e.ClickCount < 2)
-        return;
+      try
+      {
+        if (e.ClickCount < 2)
+          return;
 
-      if (!(sender is FrameworkElement element))
-        return;
+        if (!(sender is FrameworkElement element))
+          return;
 
-      ViewPoint view = element is ICommandSource cmdSource
-        ? cmdSource.CommandParameter as ViewPoint
-        : null;
-      if (view == null)
-        view = element.DataContext as ViewPoint;
+        ViewPoint view = element is ICommandSource cmdSource
+          ? cmdSource.CommandParameter as ViewPoint
+          : null;
+        if (view == null)
+          view = element.DataContext as ViewPoint;
 
-      if (view == null || view.HasCamera || !view.HasSnapshot)
-        return;
+        if (view == null || view.HasCamera || !view.HasSnapshot)
+          return;
 
-      IInputElement target = this;
-      if (Commands.OpenSnapshot.CanExecute(view, target))
-        Commands.OpenSnapshot.Execute(view, target);
+        IInputElement target = this;
+        if (Commands.OpenSnapshot.CanExecute(view, target))
+          Commands.OpenSnapshot.Execute(view, target);
 
-      e.Handled = true;
+        e.Handled = true;
+      }
+      catch (Exception ex)
+      {
+        e.Handled = true;
+        ExceptionUi.Show(ex);
+      }
     }
 
     /// <summary>
