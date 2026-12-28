@@ -46,6 +46,7 @@ namespace Bcfier.UserControls
     private const int AutoSaveIntervalSeconds = 5;
     private const string AutoSaveByDefaultSettingKey = "autoSaveByDefault";
     private bool _isTableMode;
+    private int _saveShortcutTick;
     private bool _suppressCoordinateModeChange;
     private readonly HashSet<Guid> _multiSelectedTabIds = new HashSet<Guid>();
     private int _tabSelectionAnchorIndex = -1;
@@ -78,6 +79,13 @@ namespace Bcfier.UserControls
         typeof(BcfierPanel),
         new PropertyMetadata(Visibility.Collapsed));
 
+    public static readonly DependencyProperty ManualSaveVisibilityProperty =
+      DependencyProperty.Register(
+        nameof(ManualSaveVisibility),
+        typeof(Visibility),
+        typeof(BcfierPanel),
+        new PropertyMetadata(Visibility.Collapsed));
+
     /// <summary>Автосинхронизация с БД (галочки в классическом и табличном режимах).</summary>
     public bool AutoSyncEnabled
     {
@@ -106,6 +114,13 @@ namespace Bcfier.UserControls
       set => SetValue(AutoSaveVisibilityProperty, value);
     }
 
+    /// <summary>Кнопка «Сохранить» рядом с «Сохранить как», когда автосохранение выключено.</summary>
+    public Visibility ManualSaveVisibility
+    {
+      get => (Visibility)GetValue(ManualSaveVisibilityProperty);
+      set => SetValue(ManualSaveVisibilityProperty, value);
+    }
+
     private static void OnAutoSyncEnabledChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
       if (d is not BcfierPanel panel)
@@ -126,6 +141,7 @@ namespace Bcfier.UserControls
         panel.EnsureAutoSaveTimer();
       else
         panel.UpdateAutoSaveTimerState();
+      panel.UpdateManualSaveVisibility();
     }
 
     public BcfierPanel()
@@ -342,6 +358,77 @@ namespace Bcfier.UserControls
       _bcf.SaveFile(SelectedBcf(), BcfExportFormatSettings.SaveWithImageByDefault());
     }
 
+    /// <summary>Сохраняет выбранный локальный отчёт: в текущий файл или через диалог.</summary>
+    private void SaveSelectedLocalReport()
+    {
+      BcfFile bcf = SelectedBcf();
+      if (bcf == null)
+        return;
+      _bcf.SaveLocalFile(bcf, BcfExportFormatSettings.SaveWithImageByDefault());
+    }
+
+    private void ManualSaveBtn_OnClick(object sender, RoutedEventArgs e)
+    {
+      SaveSelectedLocalReport();
+    }
+
+    /// <summary>Ctrl+S: сохранить выбранный отчёт. true, если сочетание обработано.</summary>
+    public bool TrySaveFromShortcut()
+    {
+      if (SelectedBcf() == null)
+        return false;
+
+      // HWND-хук Revit и PreviewKeyDown могут прийти подряд на одно нажатие.
+      int now = Environment.TickCount;
+      if (_saveShortcutTick != 0 && unchecked(now - _saveShortcutTick) < 400)
+        return true;
+
+      _saveShortcutTick = now;
+      SaveSelectedLocalReport();
+      return true;
+    }
+
+    /// <summary>Обрабатывает Ctrl+S / Ctrl+C панели. true, если событие закрыто.</summary>
+    public bool TryHandlePreviewKeyDown(KeyEventArgs e)
+    {
+      if (e == null || e.Handled)
+        return e != null && e.Handled;
+
+      if (!IsControlShortcut())
+        return false;
+
+      Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+      if (key == Key.S)
+      {
+        if (!TrySaveFromShortcut())
+          return false;
+        e.Handled = true;
+        return true;
+      }
+
+      if (IsTextInputFocused())
+        return false;
+
+      if (key == Key.C)
+      {
+        if (SelectedBcf() == null)
+          return false;
+        CopySelectedBcfWithDefaultFormat();
+        e.Handled = true;
+        return true;
+      }
+
+      return false;
+    }
+
+    private static bool IsControlShortcut()
+    {
+      ModifierKeys modifiers = Keyboard.Modifiers;
+      return (modifiers & ModifierKeys.Control) == ModifierKeys.Control
+          && (modifiers & ModifierKeys.Alt) == 0
+          && (modifiers & ModifierKeys.Shift) == 0;
+    }
+
     private void CopySelectedBcfWithDefaultFormat()
     {
       BcfFile bcf = SelectedBcf();
@@ -352,28 +439,7 @@ namespace Bcfier.UserControls
 
     private void Panel_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-      if ((Keyboard.Modifiers & ModifierKeys.Control) != ModifierKeys.Control
-          || (Keyboard.Modifiers & ModifierKeys.Alt) != 0
-          || (Keyboard.Modifiers & ModifierKeys.Shift) != 0)
-        return;
-
-      if (IsTextInputFocused())
-        return;
-
-      if (e.Key == Key.S)
-      {
-        if (SelectedBcf() == null)
-          return;
-        SaveSelectedBcfWithDefaultFormat();
-        e.Handled = true;
-      }
-      else if (e.Key == Key.C)
-      {
-        if (SelectedBcf() == null)
-          return;
-        CopySelectedBcfWithDefaultFormat();
-        e.Handled = true;
-      }
+      TryHandlePreviewKeyDown(e);
     }
 
     private static bool IsTextInputFocused()
@@ -706,11 +772,19 @@ namespace Bcfier.UserControls
           return;
 
         BcfImageAttachment.AttachFromFile(bcf, issue, dialog.FileName);
+        RefreshTableIfVisible();
       }
       catch (Exception ex)
       {
         ExceptionUi.Show(ex);
       }
+    }
+
+    /// <summary>Пересобирает строки таблицы, если открыт табличный режим.</summary>
+    public void RefreshTableIfVisible()
+    {
+      if (_isTableMode)
+        TablePanel.RefreshRows();
     }
 
     private void OnAttachDocument(object sender, ExecutedRoutedEventArgs e)
@@ -2355,6 +2429,7 @@ namespace Bcfier.UserControls
         bool canSend = bcf != null && settings.HasConnection;
         AutoSyncVisibility = fromServer ? Visibility.Visible : Visibility.Collapsed;
         AutoSaveVisibility = localFile ? Visibility.Visible : Visibility.Collapsed;
+        UpdateManualSaveVisibility();
         if (SendToDbBtn != null)
         {
           // Для серверного файла — только без автосинка; для локального — при настроенном подключении.
@@ -2384,6 +2459,7 @@ namespace Bcfier.UserControls
         EnsureAutoSaveTimer();
       else
         UpdateAutoSaveTimerState();
+      UpdateManualSaveVisibility();
     }
 
     private void EnsureAutoSyncTimer()
@@ -2481,6 +2557,15 @@ namespace Bcfier.UserControls
         _autoSaveTimer.Start();
       else if (!run && _autoSaveTimer.IsEnabled)
         _autoSaveTimer.Stop();
+    }
+
+    private void UpdateManualSaveVisibility()
+    {
+      BcfFile bcf = SelectedBcf();
+      bool localFile = bcf != null && !bcf.IsFromServer;
+      ManualSaveVisibility = localFile && !AutoSaveEnabled
+        ? Visibility.Visible
+        : Visibility.Collapsed;
     }
 
     #endregion

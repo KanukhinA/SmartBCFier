@@ -11,6 +11,8 @@
   xmlns:loc="clr-namespace:Bcfier.Localization"
   AllowDrop="True"
   Focusable="True"
+  UseLayoutRounding="True"
+  SnapsToDevicePixels="True"
   FontFamily="{DynamicResource SpFont.Ui}"
   PreviewKeyDown="Panel_PreviewKeyDown"
   DragEnter="Window_DragEnter"
@@ -127,7 +129,15 @@
         IconPath="{StaticResource IconOpenFile}"
         ToolTip="{x:Static loc:Loc.OpenFromDb}" />
       <!--<themes:ButtonIcon ToolTip="Open a Web Project..."  x:Name="OpenProjectBtn" Content="Open Project" IconPath="{StaticResource IconOpenFile}" Style="{StaticResource MainMenuButton}"/>-->
-      <!-- Сплит «Сохранить»: стрелка у иконки, одна визуальная группа -->
+      <themes:ButtonIcon
+        x:Name="ManualSaveBtn"
+        Style="{StaticResource CanSaveEnablerStyle}"
+        Content="{x:Static loc:Loc.Save}"
+        IconPath="{StaticResource IconSaveFile}"
+        ToolTip="{x:Static loc:Loc.SaveAsTooltip}"
+        Click="ManualSaveBtn_OnClick"
+        Visibility="{Binding ManualSaveVisibility, RelativeSource={RelativeSource AncestorType=ctr:BcfierPanel}}" />
+      <!-- Сплит «Сохранить как»: стрелка у иконки, одна визуальная группа -->
       <StackPanel Orientation="Horizontal" Margin="0,0,2,0">
         <themes:ButtonIcon
           x:Name="SaveBcfBtn"

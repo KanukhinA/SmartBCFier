@@ -81,6 +81,11 @@ namespace Bcfier.ReportTable
           {
             found = byDefault;
           }
+          else if (!string.IsNullOrWhiteSpace(defaultHeader)
+              && headerIndex.TryGetValue(defaultHeader + ":", out int byLegacyColon))
+          {
+            found = byLegacyColon; // старые экспорты: «Автор:»
+          }
         }
 
         if (!found.HasValue && headerIndex.TryGetValue(kind.ToString(), out int byKind))

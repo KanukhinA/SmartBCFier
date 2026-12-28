@@ -127,6 +127,7 @@ namespace Bcfier.Annotate.Ui
       SuggestedName = null;
       CopyMenuPanel.Visibility = _quickBcfMode ? Visibility.Visible : Visibility.Collapsed;
       SaveMenuPanel.Visibility = _quickBcfMode ? Visibility.Visible : Visibility.Collapsed;
+      ApplySaveCopyButtonShape();
       ApplyLocalizedChrome();
       LoadQuickSettingsIntoUi();
 
@@ -481,6 +482,46 @@ namespace Bcfier.Annotate.Ui
       }
       UpdateSwatchSelection();
       PersistToolSettings();
+    }
+
+    /// <summary>
+    /// Quick BCF keeps the 36×40 split half beside the chevron, host radius 20.
+    /// Annotate-existing hides the chevron. The host border is what the user sees:
+    /// WrapPanel stretches an unsized host to the 40px row, so a 36px button still leaves a vertical oval.
+    /// </summary>
+    private void ApplySaveCopyButtonShape()
+    {
+      if (_quickBcfMode)
+      {
+        CopyBtn.Style = (Style)FindResource("HudGhostSplitMainButton");
+        SaveBtn.Style = (Style)FindResource("HudSplitMainButton");
+        CopyBtn.ClearValue(FrameworkElement.WidthProperty);
+        CopyBtn.ClearValue(FrameworkElement.HeightProperty);
+        SaveBtn.ClearValue(FrameworkElement.WidthProperty);
+        SaveBtn.ClearValue(FrameworkElement.HeightProperty);
+        CopySplitHost.ClearValue(FrameworkElement.HeightProperty);
+        SaveSplitHost.ClearValue(FrameworkElement.HeightProperty);
+        // CornerRadius="20" in XAML is a local value. ClearValue drops it to the Border default 0.
+        CopySplitHost.CornerRadius = new CornerRadius(20);
+        SaveSplitHost.CornerRadius = new CornerRadius(20);
+        CopySplitHost.ClearValue(FrameworkElement.VerticalAlignmentProperty);
+        SaveSplitHost.ClearValue(FrameworkElement.VerticalAlignmentProperty);
+        return;
+      }
+
+      CopyBtn.Style = (Style)FindResource("HudGhostRoundSplitMainButton");
+      SaveBtn.Style = (Style)FindResource("HudRoundSplitMainButton");
+      CopyBtn.Width = 36;
+      CopyBtn.Height = 36;
+      SaveBtn.Width = 36;
+      SaveBtn.Height = 36;
+      // BorderThickness 1 on copy, so the outer circle is 38. Save host has no border.
+      CopySplitHost.Height = 38;
+      SaveSplitHost.Height = 36;
+      CopySplitHost.CornerRadius = new CornerRadius(19);
+      SaveSplitHost.CornerRadius = new CornerRadius(18);
+      CopySplitHost.VerticalAlignment = VerticalAlignment.Center;
+      SaveSplitHost.VerticalAlignment = VerticalAlignment.Center;
     }
 
     private void ApplyLocalizedChrome()

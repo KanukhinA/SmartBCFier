@@ -89,6 +89,16 @@ namespace Bcfier.UserControls
         AddBox.Text = string.Empty;
     }
 
+    private void CommentBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+      TableCommentTextCopy.FocusOnClick(sender);
+    }
+
+    private void CopyComment_Click(object sender, RoutedEventArgs e)
+    {
+      TableCommentTextCopy.CopyFrom(sender);
+    }
+
     private void OwnComment_LostFocus(object sender, RoutedEventArgs e)
     {
       if (sender is not TextBox box)

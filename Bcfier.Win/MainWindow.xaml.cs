@@ -46,6 +46,12 @@ namespace Bcfier.Win
             }
         }
 
+        /// <summary>Ctrl+S / Ctrl+C окна, в том числе когда фокус в поле ввода.</summary>
+        private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            Bcfier?.TryHandlePreviewKeyDown(e);
+        }
+
         /// <summary>
         /// Передаёт закрытие в панель (проверка несохранённых отчётов).
         /// </summary>

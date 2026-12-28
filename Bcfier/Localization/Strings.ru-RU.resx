@@ -449,6 +449,9 @@
   <data name="TableExportEmpty" xml:space="preserve"><value>Нечего экспортировать. Сначала откройте BCF-отчёт с замечаниями.</value></data>
   <data name="TableEmptyHint" xml:space="preserve"><value>Откройте или создайте BCF-отчёт, чтобы увидеть замечания в таблице.</value></data>
   <data name="TableColStage" xml:space="preserve"><value>Стадия</value></data>
+  <data name="TableColAssignedTo" xml:space="preserve"><value>Ответственный</value></data>
+  <data name="TableColDueDate" xml:space="preserve"><value>Срок выполнения</value></data>
+  <data name="TableColCreationAuthor" xml:space="preserve"><value>Автор</value></data>
   <data name="TableColCreationDate" xml:space="preserve"><value>Дата создания</value></data>
   <data name="TableColModifiedAuthor" xml:space="preserve"><value>Изменил</value></data>
   <data name="TableColModifiedDate" xml:space="preserve"><value>Дата изменения</value></data>

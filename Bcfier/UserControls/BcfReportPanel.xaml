@@ -504,7 +504,7 @@
             SelectedDateChanged="DueDatePicker_SelectedDateChanged" />
         </Grid>
 
-        <!-- Заполненные опциональные поля — снаружи «Дополнительно» -->
+        <!-- Поле, заполненное хотя бы в одном замечании, снаружи «Дополнительно» на всех карточках -->
         <themes:TextPlaceholder
           x:Name="PromotedDescription"
           Grid.Row="4"

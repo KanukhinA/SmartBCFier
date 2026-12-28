@@ -5,7 +5,9 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
+using System.Runtime.InteropServices;
 
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
@@ -33,6 +35,15 @@ namespace Bcfier.Revit
     private ExternalEvent ExtEvent;
     private ExtEvntOpenView Handler;
     private UIApplication uiapp;
+    private HwndSource _hwndSource;
+    private const int WmKeyDown = 0x0100;
+    private const int VkS = 0x53;
+    private const int VkControl = 0x11;
+    private const int VkMenu = 0x12;
+    private const int VkShift = 0x10;
+
+    [DllImport("user32.dll")]
+    private static extern short GetKeyState(int nVirtKey);
 
     /// <summary>
     /// Constructor
@@ -335,6 +346,7 @@ namespace Bcfier.Revit
 
         Bcfier.SelectedBcf().HasBeenSaved = false;
         Bcfier.ScheduleRefreshComponentLinks();
+        Bcfier.RefreshTableIfVisible();
       }
       catch (Exception ex)
       {
@@ -433,6 +445,39 @@ namespace Bcfier.Revit
     {
       e.Cancel = Bcfier.onClosing(e);
     }
+
+    /// <summary>Ctrl+S / Ctrl+C, в том числе когда фокус в поле ввода.</summary>
+    private void RevitWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+      Bcfier?.TryHandlePreviewKeyDown(e);
+    }
+
+    /// <summary>
+    /// Revit часто забирает Ctrl+S у modeless-окна, поэтому ловим клавишу на HWND.
+    /// </summary>
+    private IntPtr RevitWindowWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+      if (msg != WmKeyDown || wParam.ToInt32() != VkS || !IsActive)
+        return IntPtr.Zero;
+
+      if (!IsKeyDown(VkControl) || IsKeyDown(VkMenu) || IsKeyDown(VkShift))
+        return IntPtr.Zero;
+
+      if (Bcfier != null && Bcfier.TrySaveFromShortcut())
+        handled = true;
+
+      return IntPtr.Zero;
+    }
+
+    private static bool IsKeyDown(int virtualKey) => (GetKeyState(virtualKey) & 0x8000) != 0;
+
+    private void RevitWindow_Closed(object sender, EventArgs e)
+    {
+      if (_hwndSource == null)
+        return;
+      _hwndSource.RemoveHook(RevitWindowWndProc);
+      _hwndSource = null;
+    }
     #endregion
 
     //stats
@@ -444,6 +489,8 @@ namespace Bcfier.Revit
         AppWindowChrome.Apply(this);
         AppWindowChrome.EnsureHittableBackground(this);
         ApplyChromeClip();
+        _hwndSource = PresentationSource.FromVisual(this) as HwndSource;
+        _hwndSource?.AddHook(RevitWindowWndProc);
       }
       catch (Exception ex)
       {

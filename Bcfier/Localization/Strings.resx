@@ -449,6 +449,9 @@
   <data name="TableExportEmpty" xml:space="preserve"><value>Nothing to export. Open a BCF report with issues first.</value></data>
   <data name="TableEmptyHint" xml:space="preserve"><value>Open or create a BCF report to see issues in the table.</value></data>
   <data name="TableColStage" xml:space="preserve"><value>Stage</value></data>
+  <data name="TableColAssignedTo" xml:space="preserve"><value>Assigned to</value></data>
+  <data name="TableColDueDate" xml:space="preserve"><value>Due date</value></data>
+  <data name="TableColCreationAuthor" xml:space="preserve"><value>Author</value></data>
   <data name="TableColCreationDate" xml:space="preserve"><value>Creation date</value></data>
   <data name="TableColModifiedAuthor" xml:space="preserve"><value>Modified by</value></data>
   <data name="TableColModifiedDate" xml:space="preserve"><value>Modification date</value></data>

@@ -169,6 +169,16 @@ namespace Bcfier.UserControls
     private static string DraftKey(string viewpointGuid) =>
       string.IsNullOrWhiteSpace(viewpointGuid) ? string.Empty : viewpointGuid.Trim();
 
+    private void CommentBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+      TableCommentTextCopy.FocusOnClick(sender);
+    }
+
+    private void CopyComment_Click(object sender, RoutedEventArgs e)
+    {
+      TableCommentTextCopy.CopyFrom(sender);
+    }
+
     private void AddLink_Click(object sender, RoutedEventArgs e)
     {
       if (sender is not FrameworkElement fe || fe.DataContext is not BlockVm block)

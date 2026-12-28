@@ -37,13 +37,12 @@ namespace Bcfier.ReportTable
 
     /// <summary>Первый снимок — для компактного UI таблицы.</summary>
     public string SnapshotPath =>
-      SnapshotPaths.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p));
+      GetExistingSnapshotPaths().FirstOrDefault();
 
     public string Description { get; set; }
 
     /// <summary>True, если есть хотя бы один существующий файл снимка.</summary>
-    public bool HasSnapshot =>
-      SnapshotPaths.Any(p => !string.IsNullOrWhiteSpace(p) && File.Exists(p));
+    public bool HasSnapshot => GetExistingSnapshotPaths().Count > 0;
 
     /// <summary>
     /// Заливка строки по условному форматированию протокола; null — обычный фон таблицы.
@@ -74,9 +73,16 @@ namespace Bcfier.ReportTable
       Values[kind.ToString()] = value ?? string.Empty;
     }
 
-    /// <summary>Существующие файлы снимков для экспорта.</summary>
+    /// <summary>
+    /// Существующие файлы снимков для экспорта.
+    /// Берёт живой список viewpoint замечания: кэш SnapshotPaths может отставать,
+    /// если снимок добавили после последней пересборки строк.
+    /// </summary>
     public IReadOnlyList<string> GetExistingSnapshotPaths()
     {
+      if (Issue != null)
+        return ReportTableBuilder.CollectSnapshotPaths(Issue);
+
       if (SnapshotPaths == null || SnapshotPaths.Count == 0)
         return Array.Empty<string>();
 

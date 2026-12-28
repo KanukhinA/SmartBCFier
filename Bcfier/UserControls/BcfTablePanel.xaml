@@ -9,7 +9,9 @@
   xmlns:data="clr-namespace:Bcfier.Data"
   xmlns:rt="clr-namespace:Bcfier.ReportTable"
   FontFamily="{DynamicResource SpFont.Ui}"
-  Background="{StaticResource SpBrush.Surface}">
+  Background="{StaticResource SpBrush.Surface}"
+  UseLayoutRounding="True"
+  SnapsToDevicePixels="True">
   <UserControl.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
@@ -750,20 +752,26 @@
         </ScrollViewer>
     </Border>
 
+    <!--
+      Рамка лежит поверх таблицы и не участвует в раскладке.
+      Иначе при 125% Border оставляет щель в 1 px, и сквозь неё виден белый фон.
+    -->
+    <Grid Grid.Row="3">
     <Border
       x:Name="TableHost"
-      Grid.Row="3"
       Background="{StaticResource SpBrush.Field}"
-      BorderBrush="{StaticResource SpBrush.Border}"
-      BorderThickness="1"
       CornerRadius="{StaticResource AppRadius.Card}"
       ClipToBounds="True"
+      SnapsToDevicePixels="True"
+      UseLayoutRounding="True"
       SizeChanged="TableHost_SizeChanged">
       <!--
         «+ замечание»: под последней строкой, если контент короче области;
         иначе закреплена снизу, а сетка прокручивается.
+        ClipToBounds у Border режет по прямоугольнику, поэтому содержимое
+        дополнительно клипуется по внутреннему скруглению.
       -->
-      <Grid>
+      <Grid x:Name="TableHostContent">
         <Grid.RowDefinitions>
           <RowDefinition x:Name="IssuesContentRow" Height="*" />
           <RowDefinition Height="Auto" />
@@ -892,5 +900,13 @@
           Command="data:Commands.AddIssue" />
       </Grid>
     </Border>
+    <Border
+      BorderBrush="{StaticResource SpBrush.Border}"
+      BorderThickness="1"
+      CornerRadius="{StaticResource AppRadius.Card}"
+      Background="Transparent"
+      IsHitTestVisible="False"
+      SnapsToDevicePixels="True" />
+    </Grid>
   </Grid>
 </UserControl>

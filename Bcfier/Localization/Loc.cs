@@ -437,6 +437,9 @@ namespace Bcfier.Localization
         public static string TableExportEmpty => Get("TableExportEmpty");
         public static string TableEmptyHint => Get("TableEmptyHint");
         public static string TableColStage => Get("TableColStage");
+        public static string TableColAssignedTo => Get("TableColAssignedTo");
+        public static string TableColDueDate => Get("TableColDueDate");
+        public static string TableColCreationAuthor => Get("TableColCreationAuthor");
         public static string TableColCreationDate => Get("TableColCreationDate");
         public static string TableColModifiedAuthor => Get("TableColModifiedAuthor");
         public static string TableColModifiedDate => Get("TableColModifiedDate");

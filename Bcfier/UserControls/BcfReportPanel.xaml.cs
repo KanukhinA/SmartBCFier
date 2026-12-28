@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Linq;
@@ -63,7 +64,11 @@ namespace Bcfier.UserControls
         ScheduleIssueListAddLayout();
       };
       Unloaded += (_, __) => RelativeDateClock.Instance.Stop();
-      DataContextChanged += (_, __) => UpdateAddIssueButtonLabel();
+      DataContextChanged += (_, __) =>
+      {
+        UpdateAddIssueButtonLabel();
+        UpdateDetailsPromotion(IssueList.SelectedItem as Markup);
+      };
     }
 
     private void IssueList_GeneratorStatusChanged(object sender, EventArgs e)
@@ -83,6 +88,7 @@ namespace Bcfier.UserControls
 
       UpdateAddIssueButtonLabel();
       ScheduleIssueListAddLayout();
+      UpdateDetailsPromotion(IssueList.SelectedItem as Markup);
     }
 
     /// <summary>
@@ -321,7 +327,8 @@ namespace Bcfier.UserControls
     }
 
     /// <summary>
-    /// Заполненные опциональные поля — снаружи; «Дополнительно» не авто-раскрывается.
+    /// Если поле заполнено хотя бы в одном замечании отчёта, оно вынесено из «Дополнительно»
+    /// на всех карточках. «Дополнительно» не авто-раскрывается.
     /// </summary>
     private void UpdateDetailsPromotion(Markup issue)
     {
@@ -344,32 +351,57 @@ namespace Bcfier.UserControls
         return;
       }
 
-      var topic = issue.Topic;
-      bool hasDesc = !string.IsNullOrWhiteSpace(topic.Description);
-      bool hasLabels = topic.SelectedLabels != null
-                       && topic.SelectedLabels.Any(l => !string.IsNullOrWhiteSpace(l));
-      bool hasAttach = topic.Attachments != null && topic.Attachments.Count > 0;
-      bool hasGenComments = issue.GeneralCommentsBlock?.Comments != null
-                            && issue.GeneralCommentsBlock.Comments.Count > 0;
+      IEnumerable<Markup> issues = GetReportIssues();
+      bool promoteDesc = IssueOptionalFieldPromotion.HasDescription(issue.Topic)
+                         || IssueOptionalFieldPromotion.ReportHasDescription(issues);
+      bool promoteLabels = IssueOptionalFieldPromotion.HasLabels(issue.Topic)
+                           || IssueOptionalFieldPromotion.ReportHasLabels(issues);
+      bool promoteAttach = IssueOptionalFieldPromotion.HasAttachments(issue.Topic)
+                           || IssueOptionalFieldPromotion.ReportHasAttachments(issues);
+      bool promoteGenComments = IssueOptionalFieldPromotion.HasGeneralComments(issue)
+                                || IssueOptionalFieldPromotion.ReportHasGeneralComments(issues);
 
-      // Описание не переносим, пока пользователь печатает — иначе фокус/текст теряются.
+      // Описание не переносим, пока пользователь печатает: иначе поле пропадает из фокуса.
       bool editingDescription = (DetailsDescription?.IsKeyboardFocusWithin == true)
                                 || (PromotedDescription?.IsKeyboardFocusWithin == true);
       if (!editingDescription)
       {
-        SetVis(PromotedDescription, hasDesc);
-        SetVis(DetailsDescription, !hasDesc);
+        // Сначала текст, потом видимость: второе поле иначе остаётся пустым.
+        SyncDescriptionEditors(issue.Topic.Description);
+        SetVis(PromotedDescription, promoteDesc);
+        SetVis(DetailsDescription, !promoteDesc);
       }
 
-      SetVis(PromotedLabelsCombo, hasLabels);
-      SetVis(LabelsCombo, !hasLabels);
+      SetVis(PromotedLabelsCombo, promoteLabels);
+      SetVis(LabelsCombo, !promoteLabels);
 
-      SetVis(PromotedAttachments, hasAttach);
-      SetVis(DetailsAttachmentsList, !hasAttach);
-      SetVis(DetailsAttachmentsHeader, !hasAttach);
+      SetVis(PromotedAttachments, promoteAttach);
+      SetVis(DetailsAttachmentsList, !promoteAttach);
+      SetVis(DetailsAttachmentsHeader, !promoteAttach);
 
-      SetVis(PromotedGeneralComments, hasGenComments);
-      SetVis(DetailsGeneralComments, !hasGenComments);
+      SetVis(PromotedGeneralComments, promoteGenComments);
+      SetVis(DetailsGeneralComments, !promoteGenComments);
+    }
+
+    private IEnumerable<Markup> GetReportIssues()
+    {
+      if (DataContext is BcfFile bcf && bcf.Issues != null)
+        return bcf.Issues;
+      return Array.Empty<Markup>();
+    }
+
+    /// <summary>
+    /// Оба редактора описания держат одно значение: скрытое поле не должно затереть ввод.
+    /// </summary>
+    private void SyncDescriptionEditors(string description)
+    {
+      string text = description ?? string.Empty;
+      if (PromotedDescription != null
+          && !string.Equals(PromotedDescription.Text, text, StringComparison.Ordinal))
+        PromotedDescription.Text = text;
+      if (DetailsDescription != null
+          && !string.Equals(DetailsDescription.Text, text, StringComparison.Ordinal))
+        DetailsDescription.Text = text;
     }
 
     private static void SetVis(UIElement element, bool visible)
@@ -501,7 +533,10 @@ namespace Bcfier.UserControls
 
     private void OptionalTextField_LostFocus(object sender, RoutedEventArgs e)
     {
-      // Промоут описания только после ухода с поля, не на каждый символ.
+      // Сначала записать текст в topic, потом переносить поле из «Дополнительно».
+      if (sender is TextBox box)
+        box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+
       UpdateDetailsPromotion(IssueList.SelectedItem as Markup);
     }
 

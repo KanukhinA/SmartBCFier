@@ -15,10 +15,13 @@
   WindowStyle="None"
   ResizeMode="CanResize"
   AllowsTransparency="True"
+  UseLayoutRounding="True"
+  SnapsToDevicePixels="True"
   WindowStartupLocation="CenterScreen"
   Background="Transparent"
   FontFamily="{DynamicResource SpFont.Ui}"
   Closing="Window_Closing"
+  PreviewKeyDown="MainWindow_PreviewKeyDown"
   StateChanged="Window_StateChanged"
   Icon="pack://application:,,,/Bcfier;component/Assets/SmartBcfier32.png"
   Loaded="MainWindow_OnLoaded">

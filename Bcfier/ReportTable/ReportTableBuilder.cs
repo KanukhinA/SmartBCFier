@@ -41,30 +41,49 @@ namespace Bcfier.ReportTable
     public static ReportTableRow BuildRow(Markup issue, int rowNumber)
     {
       Topic topic = issue.Topic;
-      var snapshots = new List<string>();
-      if (issue.Viewpoints != null)
-      {
-        foreach (ViewPoint viewpoint in issue.Viewpoints)
-        {
-          string path = viewpoint?.SnapshotPath;
-          if (string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path))
-            continue;
-          if (snapshots.Contains(path, StringComparer.OrdinalIgnoreCase))
-            continue;
-          snapshots.Add(path);
-        }
-      }
-
       var row = new ReportTableRow
       {
         RowNumber = rowNumber,
         Issue = issue,
-        SnapshotPaths = snapshots,
+        SnapshotPaths = CollectSnapshotPaths(issue),
         Description = topic.Description ?? string.Empty
       };
 
       SyncRowTexts(row);
       return row;
+    }
+
+    /// <summary>
+    /// Собирает существующие файлы снимков из viewpoint замечания (порядок как в BCF).
+    /// </summary>
+    public static IReadOnlyList<string> CollectSnapshotPaths(Markup issue)
+    {
+      var snapshots = new List<string>();
+      if (issue?.Viewpoints == null)
+        return snapshots;
+
+      foreach (ViewPoint viewpoint in issue.Viewpoints)
+      {
+        string path = viewpoint?.SnapshotPath;
+        if (string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path))
+          continue;
+        if (snapshots.Contains(path, StringComparer.OrdinalIgnoreCase))
+          continue;
+        snapshots.Add(path);
+      }
+
+      return snapshots;
+    }
+
+    /// <summary>
+    /// Пересобирает кэш снимков строки из текущего Issue (после добавления вида без RefreshRows).
+    /// </summary>
+    public static void SyncRowSnapshots(ReportTableRow row)
+    {
+      if (row == null)
+        return;
+
+      row.SnapshotPaths = CollectSnapshotPaths(row.Issue);
     }
 
     /// <summary>

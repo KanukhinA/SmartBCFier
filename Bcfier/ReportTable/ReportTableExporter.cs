@@ -7,6 +7,7 @@ using System.Text;
 using Bcfier.Data;
 using Bcfier.Localization;
 using ClosedXML.Excel;
+using ClosedXML.Excel.Drawings;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 
@@ -18,8 +19,20 @@ namespace Bcfier.ReportTable
     /// <summary>Прежние пропорции бокса миниатюры (ширина / высота).</summary>
     private const double ImageBoxAspect = 160.0 / 96.0;
 
-    /// <summary>Перевод высоты картинки (px) в высоту строки Excel (points), как при 96px → 90pt.</summary>
-    private const double ImagePxToExcelRowPt = 90.0 / 96.0;
+    /// <summary>Отступ картинки от левого и верхнего края ячейки, px.</summary>
+    private const int ExcelImagePaddingPx = 4;
+
+    /// <summary>Зазор между снимками в одной ячейке, px.</summary>
+    private const int ExcelImageGapPx = 6;
+
+    /// <summary>Максимальная высота строки Excel, pt.</summary>
+    private const double ExcelMaxRowHeightPt = 409;
+
+    /// <summary>Максимальная ширина столбца Excel.</summary>
+    private const double ExcelMaxColumnWidth = 255;
+
+    /// <summary>Ширина цифры Calibri 11, px: так Excel переводит ширину столбца.</summary>
+    private const int ExcelColumnMaxDigitWidthPx = 7;
 
     private const double PdfMargin = 36;
     private const double PdfImageMaxHeight = 110;
@@ -43,6 +56,7 @@ namespace Bcfier.ReportTable
       int gridColCount = Math.Max(1, visibleColumns.Count + (context.ShowRowNumbers ? 1 : 0));
       ResolveExcelImageBox(context.SnapshotMaxHeight, out int imageMaxHeightPx, out int imageMaxWidthPx);
       IList<ReportTableRow> exportRows = rows ?? Array.Empty<ReportTableRow>();
+      var imageColumnWidthPx = new Dictionary<int, int>();
 
       using (var workbook = new XLWorkbook())
       {
@@ -68,8 +82,8 @@ namespace Bcfier.ReportTable
           }
 
           bool hasImage = false;
-          int imageCount = 0;
-          int textOffsetForRow = 4;
+          int rowContentPx = 0;
+          var rowPictures = new List<ExcelPlacedPicture>();
           foreach (ReportTableColumnConfig config in visibleColumns)
           {
             IXLCell cell = sheet.Cell(r, c);
@@ -79,50 +93,50 @@ namespace Bcfier.ReportTable
 
             if (config.Kind == ReportTableColumnKind.Snapshot)
             {
-              int added = TryAddPictures(
+              ExcelImageCellLayout layout = TryAddPictures(
                 sheet, cell, row.GetExistingSnapshotPaths(),
-                imageMaxWidthPx, imageMaxHeightPx, offsetY: 4);
-              hasImage = added > 0 || hasImage;
-              imageCount = Math.Max(imageCount, added);
+                imageMaxWidthPx, imageMaxHeightPx, offsetY: ExcelImagePaddingPx);
+              hasImage = layout.Count > 0 || hasImage;
+              rowContentPx = Math.Max(rowContentPx, layout.ContentHeightPx);
+              rowPictures.AddRange(layout.Pictures);
             }
             else if (config.Kind == ReportTableColumnKind.DescriptionAndSnapshot)
             {
               cell.Value = ReportTableCellText.Format(
                 row, config, commentGroups, context.IncludeTimeInDates);
               cell.Style.Alignment.WrapText = true;
-              int added = TryAddPictures(
+              ExcelImageCellLayout layout = TryAddPictures(
                 sheet, cell, row.GetExistingSnapshotPaths(),
                 imageMaxWidthPx, imageMaxHeightPx, offsetY: 18);
-              hasImage = added > 0 || hasImage;
-              imageCount = Math.Max(imageCount, added);
-              textOffsetForRow = Math.Max(textOffsetForRow, 18);
+              hasImage = layout.Count > 0 || hasImage;
+              rowContentPx = Math.Max(rowContentPx, Math.Max(18, layout.ContentHeightPx));
+              rowPictures.AddRange(layout.Pictures);
             }
             else if (config.Kind == ReportTableColumnKind.TitleAndSnapshot)
             {
               cell.Value = ReportTableCellText.Format(
                 row, config, commentGroups, context.IncludeTimeInDates);
               cell.Style.Alignment.WrapText = true;
-              int added = TryAddPictures(
+              ExcelImageCellLayout layout = TryAddPictures(
                 sheet, cell, row.GetExistingSnapshotPaths(),
                 imageMaxWidthPx, imageMaxHeightPx, offsetY: 18);
-              hasImage = added > 0 || hasImage;
-              imageCount = Math.Max(imageCount, added);
-              textOffsetForRow = Math.Max(textOffsetForRow, 18);
+              hasImage = layout.Count > 0 || hasImage;
+              rowContentPx = Math.Max(rowContentPx, Math.Max(18, layout.ContentHeightPx));
+              rowPictures.AddRange(layout.Pictures);
             }
             else if (config.Kind == ReportTableColumnKind.CommentsAndSnapshot)
             {
-              int added = TryAddCommentsSnapshotSegments(
+              ExcelImageCellLayout layout = TryAddCommentsSnapshotSegments(
                 sheet,
                 cell,
                 row,
                 config,
                 commentGroups,
                 imageMaxWidthPx,
-                imageMaxHeightPx,
-                out int contentHeightPx);
-              hasImage = added > 0 || hasImage;
-              imageCount = Math.Max(imageCount, Math.Max(added, 1));
-              textOffsetForRow = Math.Max(textOffsetForRow, Math.Max(4, contentHeightPx - imageMaxHeightPx * Math.Max(added, 1)));
+                imageMaxHeightPx);
+              hasImage = layout.Count > 0 || hasImage;
+              rowContentPx = Math.Max(rowContentPx, layout.ContentHeightPx);
+              rowPictures.AddRange(layout.Pictures);
             }
             else
             {
@@ -136,10 +150,9 @@ namespace Bcfier.ReportTable
 
           if (hasImage)
           {
-            // Высота строки под стопку миниатюр выбранного размера (+ зазор и место под текст).
-            double rowPt = ImagePxToExcelRowPt
-              * ((imageMaxHeightPx + 6) * Math.Max(imageCount, 1) + textOffsetForRow);
-            sheet.Row(r).Height = Math.Min(Math.Max(rowPt, 15), 409);
+            rowContentPx = FitExcelRowImagesToMaxHeight(sheet, r, rowContentPx, rowPictures);
+            sheet.Row(r).Height = ExcelRowHeightFromPixels(rowContentPx);
+            RememberExcelImageColumnWidths(imageColumnWidthPx, rowPictures);
           }
 
           r++;
@@ -157,6 +170,8 @@ namespace Bcfier.ReportTable
         sheet.Columns().AdjustToContents(1, 48);
         if (context.ShowRowNumbers)
           sheet.Column(1).Width = 6;
+
+        WidenExcelColumnsForPictures(sheet, imageColumnWidthPx);
 
         workbook.SaveAs(path);
       }
@@ -1155,62 +1170,59 @@ namespace Bcfier.ReportTable
     }
 
     /// <summary>Вставляет все снимки замечания в ячейку Excel (друг под другом).</summary>
-    private static int TryAddPictures(
+    private static ExcelImageCellLayout TryAddPictures(
       IXLWorksheet sheet,
       IXLCell cell,
       IReadOnlyList<string> imagePaths,
       int maxWidthPx,
       int maxHeightPx,
-      int offsetY = 4)
+      int offsetY = ExcelImagePaddingPx)
     {
+      var layout = new ExcelImageCellLayout();
       if (imagePaths == null || imagePaths.Count == 0)
-        return 0;
+        return layout;
 
-      int added = 0;
       int y = offsetY;
       foreach (string imagePath in imagePaths)
       {
         if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath))
           continue;
 
-        try
-        {
-          sheet.AddPicture(imagePath)
-            .MoveTo(cell, 4, y)
-            .WithSize(maxWidthPx, maxHeightPx);
-          added++;
-          y += maxHeightPx + 6;
-        }
-        catch
-        {
-          // Битый снимок пропускаем
-        }
+        ExcelPlacedPicture placed = TryPlaceFittedPicture(
+          sheet, cell, imagePath, maxWidthPx, maxHeightPx, y);
+        if (placed == null)
+          continue;
+
+        layout.Pictures.Add(placed);
+        layout.Count++;
+        y += placed.Picture.Height + ExcelImageGapPx;
       }
 
-      return added;
+      if (layout.Count > 0)
+        layout.ContentHeightPx = y - ExcelImageGapPx + ExcelImagePaddingPx;
+
+      return layout;
     }
 
     /// <summary>
     /// CommentsAndSnapshot: текст в ячейке + картинки с Y-offset по сегментам
     /// (оценка высоты предшествующего текста).
     /// </summary>
-    private static int TryAddCommentsSnapshotSegments(
+    private static ExcelImageCellLayout TryAddCommentsSnapshotSegments(
       IXLWorksheet sheet,
       IXLCell cell,
       ReportTableRow row,
       ReportTableColumnConfig config,
       IList<ReportTableUserGroup> groups,
       int maxWidthPx,
-      int maxHeightPx,
-      out int contentHeightPx)
+      int maxHeightPx)
     {
-      contentHeightPx = 4;
+      var layout = new ExcelImageCellLayout { ContentHeightPx = ExcelImagePaddingPx };
       IReadOnlyList<ReportTableCommentsSnapshotHelper.Segment> segments =
         ReportTableCommentsSnapshotHelper.BuildSegments(row?.Issue, config, groups);
 
       var text = new StringBuilder();
-      int y = 4;
-      int added = 0;
+      int y = ExcelImagePaddingPx;
       const int textLinePx = 14;
 
       foreach (ReportTableCommentsSnapshotHelper.Segment segment in segments)
@@ -1229,25 +1241,189 @@ namespace Bcfier.ReportTable
           if (string.IsNullOrWhiteSpace(segment.ImagePath) || !File.Exists(segment.ImagePath))
             continue;
 
-          try
-          {
-            sheet.AddPicture(segment.ImagePath)
-              .MoveTo(cell, 4, y)
-              .WithSize(maxWidthPx, maxHeightPx);
-            added++;
-            y += maxHeightPx + 6;
-          }
-          catch
-          {
-            // Битый снимок пропускаем
-          }
+          ExcelPlacedPicture placed = TryPlaceFittedPicture(
+            sheet, cell, segment.ImagePath, maxWidthPx, maxHeightPx, y);
+          if (placed == null)
+            continue;
+
+          layout.Pictures.Add(placed);
+          layout.Count++;
+          y += placed.Picture.Height + ExcelImageGapPx;
         }
       }
 
       cell.Value = text.ToString();
       cell.Style.Alignment.WrapText = true;
-      contentHeightPx = Math.Max(y, 4);
-      return added;
+      layout.ContentHeightPx = Math.Max(y, ExcelImagePaddingPx);
+      return layout;
+    }
+
+    /// <summary>Ставит снимок в ячейку с сохранением пропорций и без выхода за бокс.</summary>
+    private static ExcelPlacedPicture TryPlaceFittedPicture(
+      IXLWorksheet sheet,
+      IXLCell cell,
+      string imagePath,
+      int maxWidthPx,
+      int maxHeightPx,
+      int offsetY)
+    {
+      try
+      {
+        IXLPicture picture = sheet.AddPicture(imagePath);
+        picture.MoveTo(cell, ExcelImagePaddingPx, offsetY);
+        FitExcelPicture(picture, maxWidthPx, maxHeightPx);
+        picture.WithPlacement(XLPicturePlacement.Move);
+        return new ExcelPlacedPicture
+        {
+          Picture = picture,
+          Column = cell.Address.ColumnNumber,
+          OffsetY = offsetY
+        };
+      }
+      catch
+      {
+        // Битый снимок пропускаем
+        return null;
+      }
+    }
+
+    /// <summary>Вписывает картинку в бокс, пропорции сохраняет, мелкие не растягивает.</summary>
+    private static void FitExcelPicture(IXLPicture picture, int maxWidthPx, int maxHeightPx)
+    {
+      int originalWidth = Math.Max(1, picture.OriginalWidth);
+      int originalHeight = Math.Max(1, picture.OriginalHeight);
+      double scale = Math.Min(
+        Math.Min(maxWidthPx / (double)originalWidth, maxHeightPx / (double)originalHeight),
+        1.0);
+      int width = Math.Max(1, (int)Math.Round(originalWidth * scale));
+      int height = Math.Max(1, (int)Math.Round(originalHeight * scale));
+      picture.WithSize(width, height);
+    }
+
+    /// <summary>
+    /// Если стопка снимков выше лимита строки Excel, уменьшает картинки и сдвигает их вверх.
+    /// </summary>
+    private static int FitExcelRowImagesToMaxHeight(
+      IXLWorksheet sheet,
+      int row,
+      int contentHeightPx,
+      IList<ExcelPlacedPicture> pictures)
+    {
+      int maxContentPx = ExcelRowHeightToPixels(ExcelMaxRowHeightPt);
+      if (contentHeightPx <= maxContentPx || pictures == null || pictures.Count == 0)
+        return Math.Max(contentHeightPx, 0);
+
+      int lowestBottom = 0;
+      foreach (ExcelPlacedPicture placed in pictures)
+        lowestBottom = Math.Max(lowestBottom, placed.OffsetY + placed.Picture.Height);
+
+      int available = Math.Max(1, maxContentPx - ExcelImagePaddingPx);
+      if (lowestBottom <= available)
+        return Math.Min(contentHeightPx, maxContentPx);
+
+      double scale = available / (double)lowestBottom;
+      int newContentPx = ExcelImagePaddingPx;
+      foreach (ExcelPlacedPicture placed in pictures)
+      {
+        int width = Math.Max(1, (int)Math.Round(placed.Picture.Width * scale));
+        int height = Math.Max(1, (int)Math.Round(placed.Picture.Height * scale));
+        int offsetY = Math.Max(0, (int)Math.Round(placed.OffsetY * scale));
+        placed.Picture.WithSize(width, height);
+        placed.Picture.MoveTo(sheet.Cell(row, placed.Column), ExcelImagePaddingPx, offsetY);
+        placed.Picture.WithPlacement(XLPicturePlacement.Move);
+        placed.OffsetY = offsetY;
+        newContentPx = Math.Max(newContentPx, offsetY + height + ExcelImagePaddingPx);
+      }
+
+      return Math.Min(newContentPx, maxContentPx);
+    }
+
+    /// <summary>Запоминает максимальную ширину снимка в столбце после подгонки строки.</summary>
+    private static void RememberExcelImageColumnWidths(
+      IDictionary<int, int> imageColumnWidthPx,
+      IList<ExcelPlacedPicture> pictures)
+    {
+      if (imageColumnWidthPx == null || pictures == null)
+        return;
+
+      foreach (ExcelPlacedPicture placed in pictures)
+      {
+        if (placed?.Picture == null || placed.Column <= 0)
+          continue;
+
+        int widthPx = ExcelImagePaddingPx + placed.Picture.Width + ExcelImagePaddingPx;
+        if (!imageColumnWidthPx.TryGetValue(placed.Column, out int current) || widthPx > current)
+          imageColumnWidthPx[placed.Column] = widthPx;
+      }
+    }
+
+    /// <summary>Расширяет столбец, если снимок шире текущей ячейки.</summary>
+    private static void WidenExcelColumnsForPictures(
+      IXLWorksheet sheet,
+      IDictionary<int, int> imageColumnWidthPx)
+    {
+      if (sheet == null || imageColumnWidthPx == null || imageColumnWidthPx.Count == 0)
+        return;
+
+      foreach (KeyValuePair<int, int> pair in imageColumnWidthPx)
+      {
+        IXLColumn column = sheet.Column(pair.Key);
+        int currentPx = ExcelColumnWidthToPixels(column.Width);
+        if (pair.Value <= currentPx)
+          continue;
+
+        column.Width = Math.Min(ExcelMaxColumnWidth, ExcelColumnWidthFromPixels(pair.Value));
+      }
+    }
+
+    /// <summary>Высота строки Excel в пунктах из высоты содержимого в пикселях.</summary>
+    private static double ExcelRowHeightFromPixels(int pixels)
+    {
+      double points = Math.Max(0, pixels) * 72.0 / 96.0;
+      return Math.Min(Math.Max(points, 15), ExcelMaxRowHeightPt);
+    }
+
+    private static int ExcelRowHeightToPixels(double points)
+    {
+      return Math.Max(1, (int)Math.Floor(points * 96.0 / 72.0));
+    }
+
+    /// <summary>Ширина столбца Excel (Calibri 11) из ширины в пикселях, с небольшим запасом.</summary>
+    private static double ExcelColumnWidthFromPixels(int pixels)
+    {
+      if (pixels <= 0)
+        return 0;
+
+      double width = pixels < ExcelColumnMaxDigitWidthPx + ExcelImagePaddingPx
+        ? pixels / 12.0
+        : (pixels - ExcelImagePaddingPx) / (double)ExcelColumnMaxDigitWidthPx;
+      width = Math.Ceiling((width + 0.25) * 100.0) / 100.0;
+      return Math.Min(ExcelMaxColumnWidth, Math.Max(width, 0));
+    }
+
+    private static int ExcelColumnWidthToPixels(double width)
+    {
+      if (width <= 0)
+        return 0;
+
+      double pixels = Math.Truncate(
+        ((256.0 * width + Math.Truncate(128.0 / ExcelColumnMaxDigitWidthPx)) / 256.0)
+        * ExcelColumnMaxDigitWidthPx);
+      return Math.Max(0, (int)pixels);
+    }
+
+    private sealed class ExcelImageCellLayout
+    {
+      public int Count { get; set; }
+      public int ContentHeightPx { get; set; }
+      public List<ExcelPlacedPicture> Pictures { get; } = new List<ExcelPlacedPicture>();
+    }
+
+    private sealed class ExcelPlacedPicture
+    {
+      public IXLPicture Picture { get; set; }
+      public int Column { get; set; }
+      public int OffsetY { get; set; }
     }
 
     private static int CountTextLines(string text)

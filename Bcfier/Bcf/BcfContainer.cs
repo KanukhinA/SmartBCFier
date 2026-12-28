@@ -58,6 +58,22 @@ namespace Bcfier.Bcf
             SaveBcfFile(bcf, saveImageAlongside);
 
         /// <summary>
+        /// Сохраняет локальный отчёт: в уже известный путь без диалога, иначе через диалог.
+        /// </summary>
+        public bool SaveLocalFile(BcfFile bcf, bool saveImageAlongside = false)
+        {
+            if (bcf == null)
+                return false;
+
+            if (bcf.IsFromServer
+                || string.IsNullOrWhiteSpace(bcf.Fullname)
+                || !CanWriteExistingPath(bcf.Fullname))
+                return SaveBcfFile(bcf, saveImageAlongside);
+
+            return OverwriteLocalFile(bcf, bcf.Fullname, saveImageAlongside);
+        }
+
+        /// <summary>
         /// Copies the report to the clipboard as file drop(s) for Ctrl+V in Explorer.
         /// </summary>
         public bool TryCopyToClipboard(BcfFile bcffile, bool saveImageAlongside = false)
@@ -367,6 +383,47 @@ namespace Bcfier.Bcf
             }
 
             return null;
+        }
+
+        private static bool CanWriteExistingPath(string path)
+        {
+            try
+            {
+                string dir = Path.GetDirectoryName(path);
+                return !string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool OverwriteLocalFile(BcfFile bcffile, string filename, bool saveImageAlongside)
+        {
+            try
+            {
+                if (bcffile.Issues == null || bcffile.Issues.Count == 0)
+                {
+                    MessageBox.Show(Loc.Get("EmptyBcf"), Loc.Get("NoIssue"), MessageBoxButton.OK, MessageBoxImage.Error);
+                    return false;
+                }
+
+                foreach (var issue in bcffile.Issues)
+                    BcfIssueHelper.SyncLabelsToTopic(issue.Topic);
+
+                if (!BcfWriter.Save(bcffile, filename))
+                    return false;
+
+                if (saveImageAlongside)
+                    TrySaveSnapshotsAlongside(bcffile, filename);
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ExceptionUi.Show(ex);
+                return false;
+            }
         }
 
         private static bool SaveBcfFile(BcfFile bcffile, bool saveImageAlongside = false)

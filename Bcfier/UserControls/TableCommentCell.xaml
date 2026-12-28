@@ -24,6 +24,30 @@
         <Setter Property="AcceptsReturn" Value="True" />
         <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
         <Setter Property="MaxHeight" Value="100" />
+        <Setter Property="ToolTip" Value="{x:Static loc:Loc.CopyCommentTip}" />
+      </Style>
+      <Style x:Key="TableCommentDisplayBox" TargetType="TextBox">
+        <Setter Property="IsReadOnly" Value="True" />
+        <Setter Property="FontFamily" Value="{DynamicResource SpFont.Ui}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{StaticResource SpBrush.Foreground}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="AcceptsReturn" Value="True" />
+        <Setter Property="Cursor" Value="IBeam" />
+        <Setter Property="CaretBrush" Value="{StaticResource SpBrush.Primary}" />
+        <Setter Property="ToolTip" Value="{x:Static loc:Loc.CopyCommentTip}" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="TextBox">
+              <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                <ScrollViewer x:Name="PART_ContentHost" />
+              </Border>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
       </Style>
     </ResourceDictionary>
   </UserControl.Resources>
@@ -48,13 +72,29 @@
                 Style="{StaticResource TableCommentEditBox}"
                 Text="{Binding Comment1, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 Visibility="{Binding CanModify, Converter={StaticResource BoolVisibConverter}}"
-                LostFocus="OwnComment_LostFocus" />
-              <TextBlock
-                FontSize="12"
-                TextWrapping="Wrap"
-                Foreground="{StaticResource SpBrush.Foreground}"
+                PreviewMouseLeftButtonDown="CommentBox_PreviewMouseLeftButtonDown"
+                LostFocus="OwnComment_LostFocus">
+                <TextBox.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem
+                      Click="CopyComment_Click"
+                      Header="{x:Static loc:Loc.CopyComment}" />
+                  </ContextMenu>
+                </TextBox.ContextMenu>
+              </TextBox>
+              <TextBox
+                Style="{StaticResource TableCommentDisplayBox}"
                 Text="{Binding Comment1}"
-                Visibility="{Binding CanModify, Converter={StaticResource BoolVisibConverter}, ConverterParameter=opposite}" />
+                Visibility="{Binding CanModify, Converter={StaticResource BoolVisibConverter}, ConverterParameter=opposite}"
+                PreviewMouseLeftButtonDown="CommentBox_PreviewMouseLeftButtonDown">
+                <TextBox.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem
+                      Click="CopyComment_Click"
+                      Header="{x:Static loc:Loc.CopyComment}" />
+                  </ContextMenu>
+                </TextBox.ContextMenu>
+              </TextBox>
             </StackPanel>
           </Border>
         </DataTemplate>
@@ -66,7 +106,16 @@
         x:Name="AddBox"
         Style="{StaticResource TableCommentEditBox}"
         Tag="{x:Static loc:Loc.TableCommentAddPlaceholder}"
-        KeyDown="AddBox_KeyDown" />
+        KeyDown="AddBox_KeyDown"
+        PreviewMouseLeftButtonDown="CommentBox_PreviewMouseLeftButtonDown">
+        <TextBox.ContextMenu>
+          <ContextMenu>
+            <MenuItem
+              Click="CopyComment_Click"
+              Header="{x:Static loc:Loc.CopyComment}" />
+          </ContextMenu>
+        </TextBox.ContextMenu>
+      </TextBox>
       <Button
         Margin="0,4,0,0"
         MinHeight="26"

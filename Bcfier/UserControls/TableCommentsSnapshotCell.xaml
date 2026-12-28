@@ -26,6 +26,31 @@
         <Setter Property="AcceptsReturn" Value="True" />
         <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
         <Setter Property="MaxHeight" Value="100" />
+        <Setter Property="ToolTip" Value="{x:Static loc:Loc.CopyCommentTip}" />
+      </Style>
+      <Style x:Key="TableCommentDisplayBox" TargetType="TextBox">
+        <Setter Property="IsReadOnly" Value="True" />
+        <Setter Property="FontFamily" Value="{DynamicResource SpFont.Ui}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{StaticResource SpBrush.Foreground}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,0,0,6" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="AcceptsReturn" Value="True" />
+        <Setter Property="Cursor" Value="IBeam" />
+        <Setter Property="CaretBrush" Value="{StaticResource SpBrush.Primary}" />
+        <Setter Property="ToolTip" Value="{x:Static loc:Loc.CopyCommentTip}" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="TextBox">
+              <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                <ScrollViewer x:Name="PART_ContentHost" />
+              </Border>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
       </Style>
     </ResourceDictionary>
   </UserControl.Resources>
@@ -49,13 +74,19 @@
                 Source="{Binding ImagePath, Converter={StaticResource PathToImageConv}, ConverterParameter=Detail}" />
             </Border>
 
-            <TextBlock
-              Margin="0,0,0,6"
-              FontSize="12"
-              TextWrapping="Wrap"
-              Foreground="{StaticResource SpBrush.Foreground}"
+            <TextBox
+              Style="{StaticResource TableCommentDisplayBox}"
               Text="{Binding Text}"
-              Visibility="{Binding HasText, Converter={StaticResource BoolVisibConverter}}" />
+              Visibility="{Binding HasText, Converter={StaticResource BoolVisibConverter}}"
+              PreviewMouseLeftButtonDown="CommentBox_PreviewMouseLeftButtonDown">
+              <TextBox.ContextMenu>
+                <ContextMenu>
+                  <MenuItem
+                    Click="CopyComment_Click"
+                    Header="{x:Static loc:Loc.CopyComment}" />
+                </ContextMenu>
+              </TextBox.ContextMenu>
+            </TextBox>
 
             <Button
               Style="{StaticResource TableAddSnapshotLink}"
@@ -71,8 +102,17 @@
               Text="{Binding DraftText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
               Visibility="{Binding ShowCompose, Converter={StaticResource BoolVisibConverter}}"
               IsVisibleChanged="ComposeBox_IsVisibleChanged"
+              PreviewMouseLeftButtonDown="CommentBox_PreviewMouseLeftButtonDown"
               PreviewKeyDown="ComposeBox_PreviewKeyDown"
-              LostFocus="ComposeBox_LostFocus" />
+              LostFocus="ComposeBox_LostFocus">
+              <TextBox.ContextMenu>
+                <ContextMenu>
+                  <MenuItem
+                    Click="CopyComment_Click"
+                    Header="{x:Static loc:Loc.CopyComment}" />
+                </ContextMenu>
+              </TextBox.ContextMenu>
+            </TextBox>
           </StackPanel>
         </DataTemplate>
       </ItemsControl.ItemTemplate>

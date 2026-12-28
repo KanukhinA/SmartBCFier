@@ -5,6 +5,26 @@ All notable changes to Smart BCFier are documented here.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: `Major.Minor.Patch` (patch releases for day-to-day fixes and improvements).
 
+## [1.2.0] — 2026-12-28
+
+### Added
+
+- Manual **Save** next to Save as when autosave is off; **Ctrl+S** writes the current local report, including from text fields (Revit modeless window uses an HWND hook).
+- Issue card: if Description, Labels, Attachments, or General comments are filled on any issue, that field stays outside **More** on every issue in the report.
+- Table comments: click focuses the cell text; context menu copies the comment.
+
+### Changed
+
+- Table headers for Assigned to, Due date, and Author no longer end with a colon. Excel import still maps legacy `Author:` headers.
+- Excel export fits snapshots to the cell, keeps aspect ratio, stacks comment images, and sizes rows/columns to the pictures.
+- Table chrome: full-width header, rounded clip, fewer 1 px gaps at 125% DPI.
+- Annotate on an existing capture uses round Save/Copy buttons.
+
+### Fixed
+
+- Issue card: description no longer clears when the field moves out of **More**.
+- Report table: adding a snapshot grows the row instead of leaving a clipped row with a scrollbar.
+
 ## [1.1.2] — 2026-12-18
 
 ### Changed
@@ -97,6 +117,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: `Ma
 
 - First public release of Smart BCFier (Revit 2022 / 2023 / 2025 / 2026 add-in, Windows Viewer, Setup installer).
 
+[1.2.0]: https://github.com/KanukhinA/SmartBCFier/releases/tag/v1.2.0
 [1.1.2]: https://github.com/KanukhinA/SmartBCFier/releases/tag/v1.1.2
 [1.1.1]: https://github.com/KanukhinA/SmartBCFier/releases/tag/v1.1.1
 [1.1.0]: https://github.com/KanukhinA/SmartBcfier/releases/tag/v1.1.0

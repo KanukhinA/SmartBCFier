@@ -308,15 +308,15 @@ namespace Bcfier.ReportTable
         case ReportTableColumnKind.Priority:
           return Loc.Priority;
         case ReportTableColumnKind.AssignedTo:
-          return Loc.AssignedTo;
+          return Loc.TableColAssignedTo;
         case ReportTableColumnKind.Stage:
           return Loc.TableColStage;
         case ReportTableColumnKind.Labels:
           return Loc.Labels;
         case ReportTableColumnKind.DueDate:
-          return Loc.DueDate;
+          return Loc.TableColDueDate;
         case ReportTableColumnKind.CreationAuthor:
-          return Loc.CreationAuthor;
+          return Loc.TableColCreationAuthor;
         case ReportTableColumnKind.CreationDate:
           return Loc.TableColCreationDate;
         case ReportTableColumnKind.ModifiedAuthor:

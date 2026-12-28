@@ -965,7 +965,13 @@ namespace Bcfier.Bcf.Bcf2
     public string Description
     {
       get { return this.descriptionField; }
-      set { this.descriptionField = value; }
+      set
+      {
+        if (this.descriptionField == value)
+          return;
+        this.descriptionField = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Description)));
+      }
     }
 
     /// <remarks/>

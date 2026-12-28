@@ -108,6 +108,7 @@ namespace Bcfier.UserControls
     {
       Loaded -= BcfTablePanel_Loaded;
       InitSnapshotSizeSlider();
+      ApplyTableHostRoundedClip();
       ScheduleTableAddIssueLayout();
     }
 
@@ -566,6 +567,7 @@ namespace Bcfier.UserControls
       _columnFilter.RefreshView();
       UpdateAddIssueButtonLabel(file);
       SyncCustomFieldsPanel();
+      InvalidateSnapshotRowHeights();
       ScheduleTableAddIssueLayout();
 
       if (restoreScroll)
@@ -635,15 +637,40 @@ namespace Bcfier.UserControls
 
     private void TableHost_SizeChanged(object sender, SizeChangedEventArgs e)
     {
+      ApplyTableHostRoundedClip();
       // Во время ресайза колонки высота/ширина ячеек плывут — откладываем до MouseUp.
-      if (_columnResizeInProgress)
+      if (_columnResizeInProgress || _updatingTableLayout)
         return;
       ScheduleTableAddIssueLayout();
     }
 
+    /// <summary>
+    /// Border.ClipToBounds не учитывает CornerRadius: прямоугольная шапка иначе
+    /// торчит из скругления или оставляет белые углы на фоне карточки.
+    /// </summary>
+    private void ApplyTableHostRoundedClip()
+    {
+      if (TableHost == null || TableHostContent == null)
+        return;
+
+      double width = TableHostContent.ActualWidth;
+      double height = TableHostContent.ActualHeight;
+      if (width <= 0 || height <= 0)
+      {
+        TableHostContent.Clip = null;
+        return;
+      }
+
+      // Рамка карточки рисуется поверх и в BorderThickness не входит.
+      double radius = Math.Max(0, TableHost.CornerRadius.TopLeft - 1);
+      var clip = new RectangleGeometry(new Rect(0, 0, width, height), radius, radius);
+      clip.Freeze();
+      TableHostContent.Clip = clip;
+    }
+
     private void ScheduleTableAddIssueLayout()
     {
-      if (_columnResizeInProgress || _tableLayoutScheduled)
+      if (_columnResizeInProgress || _updatingTableLayout || _tableLayoutScheduled)
         return;
       _tableLayoutScheduled = true;
       // ContextIdle: не вклиниваться в каждый layout-pass ресайза/виртуализации.
@@ -678,6 +705,13 @@ namespace Bcfier.UserControls
 
         double available = TableHost.ActualHeight;
         double maxGridH = Math.Max(0, available - buttonH);
+
+        // Сначала даём сетке всю высоту: иначе ActualHeight строки остаётся старой
+        // после добавления снимка, и вместо роста строки появляется скролл.
+        IssuesContentRow.Height = new GridLength(1, GridUnitType.Star);
+        TableFillerRow.Height = new GridLength(0);
+        TableHost.UpdateLayout();
+
         double contentH = MeasureIssuesGridContentHeight();
 
         if (contentH <= maxGridH + 0.5)
@@ -721,12 +755,15 @@ namespace Bcfier.UserControls
       int step = limit > maxSample ? Math.Max(1, limit / maxSample) : 1;
       for (int i = 0; i < limit; i += step)
       {
-        if (IssuesGrid.ItemContainerGenerator.ContainerFromIndex(i) is DataGridRow row
-            && row.ActualHeight > 0)
-        {
-          measuredSum += row.ActualHeight;
-          measuredCount++;
-        }
+        if (IssuesGrid.ItemContainerGenerator.ContainerFromIndex(i) is not DataGridRow row)
+          continue;
+
+        double rowH = MeasureRowContentHeight(row, minRow);
+        if (rowH <= 0)
+          continue;
+
+        measuredSum += rowH;
+        measuredCount++;
       }
 
       double avg = measuredCount > 0 ? measuredSum / measuredCount : minRow;
@@ -734,6 +771,37 @@ namespace Bcfier.UserControls
         avg = minRow;
 
       return header + avg * _rows.Count + 2;
+    }
+
+    /// <summary>
+    /// Желаемая высота строки по содержимому (снимок, текст), а не сжатый ActualHeight.
+    /// </summary>
+    private double MeasureRowContentHeight(DataGridRow row, double minRow)
+    {
+      if (row == null)
+        return minRow;
+
+      if (!double.IsNaN(row.Height))
+        row.Height = double.NaN;
+
+      double width = row.ActualWidth;
+      if (width <= 0)
+        width = IssuesGrid.ActualWidth;
+      if (width <= 0)
+        width = TableHost != null ? TableHost.ActualWidth : 0;
+
+      if (width > 0)
+      {
+        row.Measure(new Size(width, double.PositiveInfinity));
+        double desired = row.DesiredSize.Height;
+        if (desired >= minRow)
+          return desired;
+      }
+
+      if (row.ActualHeight > 0)
+        return Math.Max(minRow, row.ActualHeight);
+
+      return minRow;
     }
 
     private BcfFile GetSelectedFile()
@@ -987,8 +1055,11 @@ namespace Bcfier.UserControls
       if (row != null)
       {
         ReportTableBuilder.SyncRowTexts(row);
+        ReportTableBuilder.SyncRowSnapshots(row);
         _columnFilter.RefreshView();
       }
+
+      InvalidateSnapshotRowHeights();
     }
 
     private void ImportExcelBtn_Click(object sender, RoutedEventArgs e)
@@ -1999,7 +2070,10 @@ namespace Bcfier.UserControls
     private void SyncAllRowTexts()
     {
       foreach (ReportTableRow row in _rows)
+      {
         ReportTableBuilder.SyncRowTexts(row);
+        ReportTableBuilder.SyncRowSnapshots(row);
+      }
       ApplyAllRowFills();
       _columnFilter.SetGroups(_groups);
       _columnFilter.RefreshView();
