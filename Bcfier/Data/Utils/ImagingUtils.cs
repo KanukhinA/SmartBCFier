@@ -27,9 +27,12 @@ namespace Bcfier.Data.Utils
 
     private static readonly ConcurrentDictionary<string, ThumbnailCacheEntry> ThumbnailCache = new();
 
+    private const long ThumbnailFreshnessTicks = TimeSpan.TicksPerSecond * 3;
+
     private sealed class ThumbnailCacheEntry
     {
       public long LastWriteTicks;
+      public long CheckedUtcTicks;
       public BitmapImage Image;
     }
 
@@ -107,6 +110,7 @@ namespace Bcfier.Data.Utils
 
         byte[] imageBytes = GetEncodedImageData(image, ext);
         SaveImageData(imageBytes, destPath);
+        InvalidateThumbnailCache(destPath);
       }
       catch (System.Exception ex1)
       {
@@ -257,19 +261,31 @@ namespace Bcfier.Data.Utils
     {
       try
       {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        if (string.IsNullOrWhiteSpace(path))
           return null;
 
         if (decodePixelWidth <= 0)
           decodePixelWidth = DetailThumbnailPixelWidth;
 
-        long ticks = File.GetLastWriteTimeUtc(path).Ticks;
         string key = ThumbnailCacheKey(path, decodePixelWidth);
-        if (ThumbnailCache.TryGetValue(key, out ThumbnailCacheEntry cached)
-            && cached.LastWriteTicks == ticks
-            && cached.Image != null)
+        long nowTicks = DateTime.UtcNow.Ticks;
+        if (ThumbnailCache.TryGetValue(key, out ThumbnailCacheEntry fastCached)
+            && fastCached.Image != null
+            && (nowTicks - fastCached.CheckedUtcTicks) < ThumbnailFreshnessTicks)
         {
-          return cached.Image;
+          return fastCached.Image;
+        }
+
+        if (!File.Exists(path))
+          return null;
+
+        long ticks = File.GetLastWriteTimeUtc(path).Ticks;
+        if (fastCached != null
+            && fastCached.LastWriteTicks == ticks
+            && fastCached.Image != null)
+        {
+          fastCached.CheckedUtcTicks = nowTicks;
+          return fastCached.Image;
         }
 
         BitmapImage image = LoadBitmap(path, decodePixelWidth);
@@ -279,6 +295,7 @@ namespace Bcfier.Data.Utils
         ThumbnailCache[key] = new ThumbnailCacheEntry
         {
           LastWriteTicks = ticks,
+          CheckedUtcTicks = nowTicks,
           Image = image
         };
         return image;
@@ -287,6 +304,58 @@ namespace Bcfier.Data.Utils
       {
         return null;
       }
+    }
+
+    /// <summary>Сбрасывает кэш миниатюр для указанного файла (после его перезаписи).</summary>
+    public static void InvalidateThumbnailCache(string path)
+    {
+      if (string.IsNullOrWhiteSpace(path))
+        return;
+
+      foreach (string key in ThumbnailCache.Keys)
+      {
+        if (key.EndsWith("\n" + path, StringComparison.OrdinalIgnoreCase))
+          ThumbnailCache.TryRemove(key, out _);
+      }
+    }
+
+    /// <summary>
+    /// Фоново прогревает кэш миниатюр (Frozen BitmapImage), чтобы скролл таблицы не декодировал PNG на UI-потоке.
+    /// </summary>
+    public static void PreloadThumbnailsAsync(System.Collections.Generic.IEnumerable<string> paths, int decodePixelWidth = 0)
+    {
+      if (paths == null)
+        return;
+
+      var list = new System.Collections.Generic.List<string>();
+      var seen = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+      foreach (string p in paths)
+      {
+        if (!string.IsNullOrWhiteSpace(p) && seen.Add(p))
+          list.Add(p);
+      }
+
+      if (list.Count == 0)
+        return;
+
+      int width = decodePixelWidth <= 0 ? DetailThumbnailPixelWidth : decodePixelWidth;
+      System.Threading.Tasks.Task.Run(() =>
+      {
+        foreach (string p in list)
+        {
+          try
+          {
+            string key = ThumbnailCacheKey(p, width);
+            if (ThumbnailCache.ContainsKey(key))
+              continue;
+            BitmapFromPath(p, width);
+          }
+          catch
+          {
+            // фоновый прелоад не критичен
+          }
+        }
+      });
     }
 
     private static string ThumbnailCacheKey(string path, int decodePixelWidth)

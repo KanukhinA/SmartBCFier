@@ -64,15 +64,14 @@
           </Grid>
         </Border>
 
-        <ScrollViewer
+        <ctr:AddView
+          x:Name="AddViewControl"
           Grid.Row="1"
           Margin="{StaticResource SpSpace.ContentInset}"
-          VerticalScrollBarVisibility="Auto">
-          <ctr:AddView
-            x:Name="AddViewControl"
-            HorizontalAlignment="Stretch"
-            HorizontalContentAlignment="Stretch" />
-        </ScrollViewer>
+          HorizontalAlignment="Stretch"
+          VerticalAlignment="Stretch"
+          HorizontalContentAlignment="Stretch"
+          VerticalContentAlignment="Stretch" />
 
         <Border Grid.Row="2" Style="{StaticResource SpSettingsFooter}">
           <StackPanel

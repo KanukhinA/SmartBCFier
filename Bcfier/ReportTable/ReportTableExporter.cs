@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -34,6 +35,12 @@ namespace Bcfier.ReportTable
     /// <summary>Ширина цифры Calibri 11, px: так Excel переводит ширину столбца.</summary>
     private const int ExcelColumnMaxDigitWidthPx = 7;
 
+    /// <summary>Высота строки текста Calibri 11 в ячейке Excel, px.</summary>
+    private const int ExcelTextLinePx = 20;
+
+    /// <summary>Запас ширины колонки с комментариями до AdjustToContents, символы.</summary>
+    private const int ExcelCommentColumnChars = 60;
+
     private const double PdfMargin = 36;
     private const double PdfImageMaxHeight = 110;
     private const double PdfLineHeight = 11;
@@ -57,6 +64,7 @@ namespace Bcfier.ReportTable
       ResolveExcelImageBox(context.SnapshotMaxHeight, out int imageMaxHeightPx, out int imageMaxWidthPx);
       IList<ReportTableRow> exportRows = rows ?? Array.Empty<ReportTableRow>();
       var imageColumnWidthPx = new Dictionary<int, int>();
+      int maxRowPx = ExcelRowHeightToPixels(ExcelMaxRowHeightPt);
 
       using (var workbook = new XLWorkbook())
       {
@@ -68,94 +76,34 @@ namespace Bcfier.ReportTable
         r++;
         int firstDataRow = r;
 
+        PrepareExcelExportColumnWidths(
+          sheet, visibleColumns, context.ShowRowNumbers, imageMaxWidthPx);
+
+        int colorHelperCol = gridColCount + 1;
+        bool writeColorHelper = context.RowColorBy != ReportRowColorBy.None;
+
         foreach (ReportTableRow row in exportRows)
         {
-          int c = 1;
-          if (context.ShowRowNumbers)
+          int issueStart = r;
+          int span = WriteExcelIssue(
+            sheet,
+            r,
+            row,
+            visibleColumns,
+            commentGroups,
+            context,
+            imageMaxWidthPx,
+            imageMaxHeightPx,
+            maxRowPx,
+            imageColumnWidthPx);
+          span = Math.Max(1, span);
+          if (writeColorHelper)
           {
-            IXLCell numCell = sheet.Cell(r, c);
-            numCell.Value = row.RowNumber;
-            numCell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-            numCell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
-            ApplyExcelGridBorder(numCell);
-            c++;
+            for (int i = 0; i < span; i++)
+              sheet.Cell(issueStart + i, colorHelperCol).Value = issueStart;
           }
 
-          bool hasImage = false;
-          int rowContentPx = 0;
-          var rowPictures = new List<ExcelPlacedPicture>();
-          foreach (ReportTableColumnConfig config in visibleColumns)
-          {
-            IXLCell cell = sheet.Cell(r, c);
-            ApplyExcelAlign(cell, config.TextAlign);
-            cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
-            ApplyExcelGridBorder(cell);
-
-            if (config.Kind == ReportTableColumnKind.Snapshot)
-            {
-              ExcelImageCellLayout layout = TryAddPictures(
-                sheet, cell, row.GetExistingSnapshotPaths(),
-                imageMaxWidthPx, imageMaxHeightPx, offsetY: ExcelImagePaddingPx);
-              hasImage = layout.Count > 0 || hasImage;
-              rowContentPx = Math.Max(rowContentPx, layout.ContentHeightPx);
-              rowPictures.AddRange(layout.Pictures);
-            }
-            else if (config.Kind == ReportTableColumnKind.DescriptionAndSnapshot)
-            {
-              cell.Value = ReportTableCellText.Format(
-                row, config, commentGroups, context.IncludeTimeInDates);
-              cell.Style.Alignment.WrapText = true;
-              ExcelImageCellLayout layout = TryAddPictures(
-                sheet, cell, row.GetExistingSnapshotPaths(),
-                imageMaxWidthPx, imageMaxHeightPx, offsetY: 18);
-              hasImage = layout.Count > 0 || hasImage;
-              rowContentPx = Math.Max(rowContentPx, Math.Max(18, layout.ContentHeightPx));
-              rowPictures.AddRange(layout.Pictures);
-            }
-            else if (config.Kind == ReportTableColumnKind.TitleAndSnapshot)
-            {
-              cell.Value = ReportTableCellText.Format(
-                row, config, commentGroups, context.IncludeTimeInDates);
-              cell.Style.Alignment.WrapText = true;
-              ExcelImageCellLayout layout = TryAddPictures(
-                sheet, cell, row.GetExistingSnapshotPaths(),
-                imageMaxWidthPx, imageMaxHeightPx, offsetY: 18);
-              hasImage = layout.Count > 0 || hasImage;
-              rowContentPx = Math.Max(rowContentPx, Math.Max(18, layout.ContentHeightPx));
-              rowPictures.AddRange(layout.Pictures);
-            }
-            else if (config.Kind == ReportTableColumnKind.CommentsAndSnapshot)
-            {
-              ExcelImageCellLayout layout = TryAddCommentsSnapshotSegments(
-                sheet,
-                cell,
-                row,
-                config,
-                commentGroups,
-                imageMaxWidthPx,
-                imageMaxHeightPx);
-              hasImage = layout.Count > 0 || hasImage;
-              rowContentPx = Math.Max(rowContentPx, layout.ContentHeightPx);
-              rowPictures.AddRange(layout.Pictures);
-            }
-            else
-            {
-              cell.Value = ReportTableCellText.Format(
-                row, config, commentGroups, context.IncludeTimeInDates);
-              cell.Style.Alignment.WrapText = true;
-            }
-
-            c++;
-          }
-
-          if (hasImage)
-          {
-            rowContentPx = FitExcelRowImagesToMaxHeight(sheet, r, rowContentPx, rowPictures);
-            sheet.Row(r).Height = ExcelRowHeightFromPixels(rowContentPx);
-            RememberExcelImageColumnWidths(imageColumnWidthPx, rowPictures);
-          }
-
-          r++;
+          r += span;
         }
 
         int lastDataRow = Math.Max(firstDataRow, r - 1);
@@ -165,9 +113,17 @@ namespace Bcfier.ReportTable
         ApplyExcelListValidations(
           workbook, sheet, visibleColumns, context.ShowRowNumbers, firstDataRow, validationLastRow);
         ApplyExcelConditionalRowFormats(
-          sheet, visibleColumns, context, firstDataRow, validationLastRow, gridColCount);
+          sheet,
+          visibleColumns,
+          context,
+          firstDataRow,
+          validationLastRow,
+          gridColCount,
+          writeColorHelper ? colorHelperCol : 0);
+        if (writeColorHelper)
+          sheet.Column(colorHelperCol).Hide();
 
-        sheet.Columns().AdjustToContents(1, 48);
+        sheet.Columns().AdjustToContents(1, lastDataRow);
         if (context.ShowRowNumbers)
           sheet.Column(1).Width = 6;
 
@@ -499,7 +455,8 @@ namespace Bcfier.ReportTable
         }
       }
 
-      // Одна строка таблицы: измеряем все ячейки, при нехватке места переносим на новую страницу.
+      // Строка таблицы: если содержимое не влезает на страницу, хвост ячеек
+      // продолжается на следующих страницах, без обрезки комментариев и снимков.
       void DrawGridRow(
         IList<PdfTableCell> cells,
         IList<double> widths,
@@ -509,95 +466,231 @@ namespace Bcfier.ReportTable
       {
         XFont font = isHeader ? headFont : textFont;
         var prepared = new List<List<PdfDrawItem>>();
-        double rowHeight = PdfCellPadding * 2;
         const double imageGap = 4;
+        int cellCount = cells.Count;
+        var itemIndex = new int[cellCount];
+        var lineIndex = new int[cellCount];
 
-        for (int i = 0; i < cells.Count; i++)
+        for (int i = 0; i < cellCount; i++)
         {
           double inner = widths[i] - PdfCellPadding * 2;
-          List<PdfDrawItem> items = BuildPdfDrawItems(cells[i], font, inner);
-          prepared.Add(items);
+          prepared.Add(BuildPdfDrawItems(cells[i], font, inner));
+        }
 
-          double height = PdfCellPadding * 2;
-          for (int s = 0; s < items.Count; s++)
+        bool CellDone(int i) => itemIndex[i] >= prepared[i].Count;
+
+        bool AllDone()
+        {
+          for (int i = 0; i < cellCount; i++)
           {
-            height += items[s].Height;
-            if (s < items.Count - 1)
-              height += items[s].Kind == PdfSegmentKind.Image ? imageGap : 0;
+            if (!CellDone(i))
+              return false;
           }
 
-          rowHeight = Math.Max(rowHeight, height);
+          return true;
         }
 
-        double usable = pageHeight - PdfMargin * 2;
-        if (rowHeight > usable)
-          rowHeight = usable;
-
-        if (y + rowHeight > pageHeight - PdfMargin)
+        double NextUnitHeight(int i)
         {
-          NewPage();
-          repeatHeader?.Invoke();
+          if (CellDone(i))
+            return 0;
+
+          PdfDrawItem item = prepared[i][itemIndex[i]];
+          if (item.Kind == PdfSegmentKind.Text)
+            return PdfLineHeight;
+          return Math.Max(item.ImageSize.Height, PdfLineHeight);
         }
 
-        double x = PdfMargin;
-        for (int i = 0; i < cells.Count; i++)
+        double RenderCellSlice(
+          int cell,
+          double innerAvail,
+          bool draw,
+          double x,
+          double textYStart,
+          double inner,
+          XStringFormat format)
         {
-          gfx.DrawRectangle(XPens.Black, x, y, widths[i], rowHeight);
-          if (isHeader)
-            gfx.DrawRectangle(headerFill, x + 0.5, y + 0.5, widths[i] - 1, rowHeight - 1);
-          else if (rowFill != null)
-            gfx.DrawRectangle(rowFill, x + 0.5, y + 0.5, widths[i] - 1, rowHeight - 1);
+          List<PdfDrawItem> items = prepared[cell];
+          int ii = itemIndex[cell];
+          int li = lineIndex[cell];
+          double used = 0;
+          double textY = textYStart;
 
-          double textY = y + PdfCellPadding;
-          double inner = widths[i] - PdfCellPadding * 2;
-          XStringFormat format = cells[i].Align == ReportTableTextAlign.Center
-            ? XStringFormats.TopCenter
-            : cells[i].Align == ReportTableTextAlign.Right
-              ? XStringFormats.TopRight
-              : XStringFormats.TopLeft;
-
-          foreach (PdfDrawItem item in prepared[i])
+          while (ii < items.Count)
           {
-            if (textY + 1 > y + rowHeight - PdfCellPadding + 1)
-              break;
-
+            PdfDrawItem item = items[ii];
             if (item.Kind == PdfSegmentKind.Text)
             {
-              foreach (string line in item.Lines)
+              IList<string> lines = item.Lines ?? (IList<string>)Array.Empty<string>();
+              while (li < lines.Count)
               {
-                if (textY + PdfLineHeight > y + rowHeight - PdfCellPadding + 1)
-                  break;
-                gfx.DrawString(line, font, XBrushes.Black,
-                  new XRect(x + PdfCellPadding, textY, inner, PdfLineHeight), format);
+                if (used + PdfLineHeight > innerAvail + 0.01)
+                {
+                  itemIndex[cell] = ii;
+                  lineIndex[cell] = li;
+                  return used;
+                }
+
+                if (draw)
+                {
+                  gfx.DrawString(lines[li], font, XBrushes.Black,
+                    new XRect(x + PdfCellPadding, textY, inner, PdfLineHeight), format);
+                }
+
+                used += PdfLineHeight;
                 textY += PdfLineHeight;
+                li++;
               }
+
+              ii++;
+              li = 0;
             }
             else
             {
-              if (textY + item.ImageSize.Height > y + rowHeight - PdfCellPadding + 1)
-                break;
-
-              try
+              if (used + item.ImageSize.Height > innerAvail + 0.01)
               {
-                using (XImage image = XImage.FromFile(item.ImagePath))
+                itemIndex[cell] = ii;
+                lineIndex[cell] = li;
+                return used;
+              }
+
+              if (draw)
+              {
+                try
                 {
-                  gfx.DrawImage(image, x + PdfCellPadding, textY + 2,
-                    item.ImageSize.Width, item.ImageSize.Height);
+                  using (XImage image = XImage.FromFile(item.ImagePath))
+                  {
+                    gfx.DrawImage(image, x + PdfCellPadding, textY + 2,
+                      item.ImageSize.Width, item.ImageSize.Height);
+                  }
+                }
+                catch
+                {
+                  // Битый снимок не должен прерывать экспорт
                 }
               }
-              catch
-              {
-                // Битый снимок не должен прерывать экспорт
-              }
 
-              textY += item.ImageSize.Height + imageGap;
+              used += item.ImageSize.Height;
+              textY += item.ImageSize.Height;
+              ii++;
+              li = 0;
+
+              if (ii < items.Count && used + imageGap <= innerAvail + 0.01)
+              {
+                used += imageGap;
+                textY += imageGap;
+              }
             }
           }
 
-          x += widths[i];
+          itemIndex[cell] = ii;
+          lineIndex[cell] = li;
+          return used;
         }
 
-        y += rowHeight;
+        void DrawSlice(double sliceHeight, double innerAvail, bool drawContent)
+        {
+          double x = PdfMargin;
+          for (int i = 0; i < cellCount; i++)
+          {
+            gfx.DrawRectangle(XPens.Black, x, y, widths[i], sliceHeight);
+            if (isHeader)
+              gfx.DrawRectangle(headerFill, x + 0.5, y + 0.5, widths[i] - 1, sliceHeight - 1);
+            else if (rowFill != null)
+              gfx.DrawRectangle(rowFill, x + 0.5, y + 0.5, widths[i] - 1, sliceHeight - 1);
+
+            if (drawContent)
+            {
+              double inner = widths[i] - PdfCellPadding * 2;
+              XStringFormat format = cells[i].Align == ReportTableTextAlign.Center
+                ? XStringFormats.TopCenter
+                : cells[i].Align == ReportTableTextAlign.Right
+                  ? XStringFormats.TopRight
+                  : XStringFormats.TopLeft;
+              RenderCellSlice(i, innerAvail, true, x, y + PdfCellPadding, inner, format);
+            }
+
+            x += widths[i];
+          }
+        }
+
+        bool drewSlice = false;
+        int failedStarts = 0;
+        int safety = 0;
+        while (safety++ < 10000)
+        {
+          if (AllDone())
+          {
+            if (drewSlice)
+              break;
+
+            double emptyHeight = PdfCellPadding * 2;
+            if (y + emptyHeight > pageHeight - PdfMargin)
+            {
+              NewPage();
+              repeatHeader?.Invoke();
+            }
+
+            DrawSlice(emptyHeight, 0, false);
+            y += emptyHeight;
+            break;
+          }
+
+          double available = pageHeight - PdfMargin - y;
+          double innerAvail = Math.Max(0, available - PdfCellPadding * 2);
+          double maxUsed = 0;
+          bool anyConsumed = false;
+          var simItem = (int[])itemIndex.Clone();
+          var simLine = (int[])lineIndex.Clone();
+
+          for (int i = 0; i < cellCount; i++)
+          {
+            double used = RenderCellSlice(i, innerAvail, false, 0, 0, 0, XStringFormats.TopLeft);
+            if (used > 0.01)
+              anyConsumed = true;
+            if (used > maxUsed)
+              maxUsed = used;
+          }
+
+          // Симуляция сдвинула курсоры: вернуть их и рисовать уже начисто.
+          Array.Copy(simItem, itemIndex, cellCount);
+          Array.Copy(simLine, lineIndex, cellCount);
+
+          if (!anyConsumed)
+          {
+            failedStarts++;
+            if (failedStarts < 2)
+            {
+              NewPage();
+              repeatHeader?.Invoke();
+              continue;
+            }
+
+            double forceInner = innerAvail;
+            for (int i = 0; i < cellCount; i++)
+              forceInner = Math.Max(forceInner, NextUnitHeight(i));
+            innerAvail = forceInner;
+            maxUsed = 0;
+            for (int i = 0; i < cellCount; i++)
+            {
+              double used = RenderCellSlice(i, innerAvail, false, 0, 0, 0, XStringFormats.TopLeft);
+              if (used > maxUsed)
+                maxUsed = used;
+            }
+
+            Array.Copy(simItem, itemIndex, cellCount);
+            Array.Copy(simLine, lineIndex, cellCount);
+          }
+          else
+          {
+            failedStarts = 0;
+          }
+
+          double sliceHeight = Math.Max(PdfCellPadding * 2, maxUsed + PdfCellPadding * 2);
+          DrawSlice(sliceHeight, innerAvail, true);
+          y += sliceHeight;
+          drewSlice = true;
+        }
       }
 
       List<PdfDrawItem> BuildPdfDrawItems(PdfTableCell cell, XFont font, double innerWidth)
@@ -985,7 +1078,8 @@ namespace Bcfier.ReportTable
       ReportExportContext context,
       int firstDataRow,
       int lastDataRow,
-      int lastCol)
+      int lastCol,
+      int colorHelperCol)
     {
       if (context == null || context.RowColorBy == ReportRowColorBy.None)
         return;
@@ -998,6 +1092,7 @@ namespace Bcfier.ReportTable
         return;
 
       string triggerLetter = GetExcelColumnLetter(triggerCol);
+      string helperLetter = colorHelperCol > 0 ? GetExcelColumnLetter(colorHelperCol) : null;
       IXLRange dataRange = sheet.Range(firstDataRow, 1, lastDataRow, lastCol);
 
       foreach (KeyValuePair<string, string> pair in GetConditionalFillMap(context.RowColorBy))
@@ -1007,12 +1102,26 @@ namespace Bcfier.ReportTable
         if (string.IsNullOrWhiteSpace(value) || string.IsNullOrWhiteSpace(fillHex))
           continue;
 
-        // Относительная строка = первая строка диапазона; Excel сдвигает по строкам сам.
-        string formula = string.Format(
-          "=${0}{1}=\"{2}\"",
-          triggerLetter,
-          firstDataRow,
-          EscapeExcelFormulaString(value));
+        // Строки продолжения держат статус в первой ячейке объединения.
+        // Скрытый столбец хранит номер этой строки, INDEX читает актуальное значение.
+        string formula;
+        if (!string.IsNullOrEmpty(helperLetter))
+        {
+          formula = string.Format(
+            "=IF(${0}{1}=\"\",FALSE,INDEX(${2}$1:${2}$1048576,${0}{1})=\"{3}\")",
+            helperLetter,
+            firstDataRow,
+            triggerLetter,
+            EscapeExcelFormulaString(value));
+        }
+        else
+        {
+          formula = string.Format(
+            "=${0}{1}=\"{2}\"",
+            triggerLetter,
+            firstDataRow,
+            EscapeExcelFormulaString(value));
+        }
 
         dataRange.AddConditionalFormat()
           .WhenIsTrue(formula)
@@ -1169,114 +1278,514 @@ namespace Bcfier.ReportTable
       maxWidthPx = Math.Max(1, (int)Math.Round(clamped * ImageBoxAspect));
     }
 
-    /// <summary>Вставляет все снимки замечания в ячейку Excel (друг под другом).</summary>
-    private static ExcelImageCellLayout TryAddPictures(
-      IXLWorksheet sheet,
-      IXLCell cell,
-      IReadOnlyList<string> imagePaths,
-      int maxWidthPx,
-      int maxHeightPx,
-      int offsetY = ExcelImagePaddingPx)
+    /// <summary>Колонка, содержимое которой может переноситься на строки продолжения.</summary>
+    private static bool IsExcelFlowingColumn(ReportTableColumnKind kind)
     {
-      var layout = new ExcelImageCellLayout();
-      if (imagePaths == null || imagePaths.Count == 0)
-        return layout;
+      return kind == ReportTableColumnKind.Snapshot
+             || kind == ReportTableColumnKind.DescriptionAndSnapshot
+             || kind == ReportTableColumnKind.TitleAndSnapshot
+             || kind == ReportTableColumnKind.CommentsAndSnapshot;
+    }
 
-      int y = offsetY;
-      foreach (string imagePath in imagePaths)
+    /// <summary>Задаёт ширину колонок до укладки: от неё зависят перенос текста и сетка снимков.</summary>
+    private static void PrepareExcelExportColumnWidths(
+      IXLWorksheet sheet,
+      IList<ReportTableColumnConfig> visibleColumns,
+      bool showRowNumbers,
+      int imageMaxWidthPx)
+    {
+      int c = 1;
+      if (showRowNumbers)
       {
-        if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath))
-          continue;
-
-        ExcelPlacedPicture placed = TryPlaceFittedPicture(
-          sheet, cell, imagePath, maxWidthPx, maxHeightPx, y);
-        if (placed == null)
-          continue;
-
-        layout.Pictures.Add(placed);
-        layout.Count++;
-        y += placed.Picture.Height + ExcelImageGapPx;
+        sheet.Column(c).Width = 6;
+        c++;
       }
 
-      if (layout.Count > 0)
-        layout.ContentHeightPx = y - ExcelImageGapPx + ExcelImagePaddingPx;
+      int imageColPx = imageMaxWidthPx + ExcelImagePaddingPx * 2;
+      int commentColPx = Math.Max(
+        imageColPx,
+        ExcelCommentColumnChars * ExcelColumnMaxDigitWidthPx + ExcelImagePaddingPx * 2);
 
-      return layout;
+      foreach (ReportTableColumnConfig config in visibleColumns)
+      {
+        if (config.Kind == ReportTableColumnKind.CommentsAndSnapshot)
+          sheet.Column(c).Width = ExcelColumnWidthFromPixels(commentColPx);
+        else if (IsExcelFlowingColumn(config.Kind))
+          sheet.Column(c).Width = ExcelColumnWidthFromPixels(imageColPx);
+        else
+          sheet.Column(c).Width = Math.Max(sheet.Column(c).Width, 24);
+
+        c++;
+      }
     }
 
     /// <summary>
-    /// CommentsAndSnapshot: текст в ячейке + картинки с Y-offset по сегментам
-    /// (оценка высоты предшествующего текста).
+    /// Пишет одно замечание: реквизиты на первой строке, снимки и комментарии
+    /// при необходимости продолжаются ниже. Возвращает число занятых строк листа.
     /// </summary>
-    private static ExcelImageCellLayout TryAddCommentsSnapshotSegments(
+    private static int WriteExcelIssue(
       IXLWorksheet sheet,
-      IXLCell cell,
+      int startRow,
       ReportTableRow row,
-      ReportTableColumnConfig config,
-      IList<ReportTableUserGroup> groups,
-      int maxWidthPx,
-      int maxHeightPx)
+      IList<ReportTableColumnConfig> visibleColumns,
+      IList<ReportTableUserGroup> commentGroups,
+      ReportExportContext context,
+      int imageMaxWidthPx,
+      int imageMaxHeightPx,
+      int maxRowPx,
+      IDictionary<int, int> imageColumnWidthPx)
     {
-      var layout = new ExcelImageCellLayout { ContentHeightPx = ExcelImagePaddingPx };
-      IReadOnlyList<ReportTableCommentsSnapshotHelper.Segment> segments =
-        ReportTableCommentsSnapshotHelper.BuildSegments(row?.Issue, config, groups);
+      int colCount = visibleColumns.Count + (context.ShowRowNumbers ? 1 : 0);
+      var flowing = new Dictionary<int, List<ExcelSheetSlice>>();
+      var identityText = new Dictionary<int, string>();
+      int identityHeightPx = ExcelTextLinePx + ExcelImagePaddingPx * 2;
 
-      var text = new StringBuilder();
-      int y = ExcelImagePaddingPx;
-      const int textLinePx = 14;
-
-      foreach (ReportTableCommentsSnapshotHelper.Segment segment in segments)
+      int c = 1;
+      if (context.ShowRowNumbers)
       {
-        if (segment.Kind == ReportTableCommentsSnapshotHelper.SegmentKind.Text)
+        identityText[c] = row.RowNumber.ToString();
+        c++;
+      }
+
+      foreach (ReportTableColumnConfig config in visibleColumns)
+      {
+        int columnWidthPx = Math.Max(1, ExcelColumnWidthToPixels(sheet.Column(c).Width));
+        if (IsExcelFlowingColumn(config.Kind))
         {
-          if (string.IsNullOrWhiteSpace(segment.Text))
-            continue;
-          if (text.Length > 0)
-            text.AppendLine();
-          text.Append(segment.Text);
-          y += CountTextLines(segment.Text) * textLinePx + 4;
+          flowing[c] = BuildExcelFlowingSlices(
+            row,
+            config,
+            commentGroups,
+            context.IncludeTimeInDates,
+            columnWidthPx,
+            imageMaxWidthPx,
+            imageMaxHeightPx,
+            maxRowPx);
         }
-        else if (segment.Kind == ReportTableCommentsSnapshotHelper.SegmentKind.Image)
+        else
         {
-          if (string.IsNullOrWhiteSpace(segment.ImagePath) || !File.Exists(segment.ImagePath))
+          string text = ReportTableCellText.Format(
+            row, config, commentGroups, context.IncludeTimeInDates);
+          identityText[c] = text ?? string.Empty;
+          identityHeightPx = Math.Max(
+            identityHeightPx,
+            MeasureExcelTextHeightPx(text, columnWidthPx));
+        }
+
+        c++;
+      }
+
+      int span = 1;
+      foreach (List<ExcelSheetSlice> slices in flowing.Values)
+        span = Math.Max(span, slices.Count);
+
+      var rowHeightsPx = new int[span];
+      for (int i = 0; i < span; i++)
+      {
+        int height = ExcelTextLinePx;
+        foreach (List<ExcelSheetSlice> slices in flowing.Values)
+        {
+          if (i < slices.Count)
+            height = Math.Max(height, slices[i].ContentHeightPx);
+        }
+
+        rowHeightsPx[i] = Math.Min(maxRowPx, Math.Max(height, ExcelTextLinePx));
+      }
+
+      span = ExpandExcelSpanForIdentity(rowHeightsPx, identityHeightPx, maxRowPx, out rowHeightsPx);
+
+      for (int i = 0; i < span; i++)
+      {
+        int sheetRow = startRow + i;
+        for (int col = 1; col <= colCount; col++)
+        {
+          IXLCell cell = sheet.Cell(sheetRow, col);
+          ReportTableColumnConfig config = GetExcelColumnConfig(visibleColumns, context.ShowRowNumbers, col);
+          if (config != null)
+            ApplyExcelAlign(cell, config.TextAlign);
+          else
+            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+          cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
+          cell.Style.Alignment.WrapText = true;
+          ApplyExcelGridBorder(cell);
+
+          if (flowing.TryGetValue(col, out List<ExcelSheetSlice> slices))
+          {
+            ExcelSheetSlice slice = i < slices.Count ? slices[i] : null;
+            WriteExcelFlowingSlice(sheet, cell, slice, imageColumnWidthPx);
+          }
+          else if (i == 0 && identityText.TryGetValue(col, out string text))
+          {
+            if (context.ShowRowNumbers && col == 1)
+              cell.Value = row.RowNumber;
+            else
+              cell.Value = text;
+          }
+        }
+
+        sheet.Row(sheetRow).Height = ExcelRowHeightFromPixels(rowHeightsPx[i]);
+      }
+
+      if (span > 1)
+      {
+        for (int col = 1; col <= colCount; col++)
+        {
+          if (flowing.ContainsKey(col))
             continue;
 
-          ExcelPlacedPicture placed = TryPlaceFittedPicture(
-            sheet, cell, segment.ImagePath, maxWidthPx, maxHeightPx, y);
-          if (placed == null)
-            continue;
-
-          layout.Pictures.Add(placed);
-          layout.Count++;
-          y += placed.Picture.Height + ExcelImageGapPx;
+          IXLRange range = sheet.Range(startRow, col, startRow + span - 1, col);
+          range.Merge();
+          range.Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
+          range.Style.Alignment.WrapText = true;
+          ApplyExcelGridBorder(range);
         }
       }
 
-      cell.Value = text.ToString();
-      cell.Style.Alignment.WrapText = true;
-      layout.ContentHeightPx = Math.Max(y, ExcelImagePaddingPx);
-      return layout;
+      return span;
     }
 
-    /// <summary>Ставит снимок в ячейку с сохранением пропорций и без выхода за бокс.</summary>
-    private static ExcelPlacedPicture TryPlaceFittedPicture(
+    private static ReportTableColumnConfig GetExcelColumnConfig(
+      IList<ReportTableColumnConfig> visibleColumns,
+      bool showRowNumbers,
+      int column)
+    {
+      int index = showRowNumbers ? column - 2 : column - 1;
+      if (index < 0 || index >= visibleColumns.Count)
+        return null;
+      return visibleColumns[index];
+    }
+
+    /// <summary>Добавляет высоту и строки, чтобы объединённые реквизиты вместили текст.</summary>
+    private static int ExpandExcelSpanForIdentity(
+      int[] rowHeightsPx,
+      int identityHeightPx,
+      int maxRowPx,
+      out int[] expandedHeightsPx)
+    {
+      var heights = new List<int>(rowHeightsPx ?? Array.Empty<int>());
+      if (heights.Count == 0)
+        heights.Add(ExcelTextLinePx);
+
+      int total = 0;
+      foreach (int h in heights)
+        total += h;
+
+      while (total < identityHeightPx)
+      {
+        int last = heights.Count - 1;
+        if (heights[last] < maxRowPx)
+        {
+          int grow = Math.Min(maxRowPx - heights[last], identityHeightPx - total);
+          heights[last] += grow;
+          total += grow;
+        }
+        else
+        {
+          int next = Math.Min(maxRowPx, Math.Max(ExcelTextLinePx, identityHeightPx - total));
+          heights.Add(next);
+          total += next;
+        }
+      }
+
+      expandedHeightsPx = heights.ToArray();
+      return expandedHeightsPx.Length;
+    }
+
+    private static List<ExcelSheetSlice> BuildExcelFlowingSlices(
+      ReportTableRow row,
+      ReportTableColumnConfig config,
+      IList<ReportTableUserGroup> groups,
+      bool includeTimeInDates,
+      int columnWidthPx,
+      int imageMaxWidthPx,
+      int imageMaxHeightPx,
+      int maxRowPx)
+    {
+      if (config.Kind == ReportTableColumnKind.CommentsAndSnapshot)
+      {
+        return BuildExcelCommentsSnapshotSlices(
+          row, config, groups, columnWidthPx, imageMaxWidthPx, imageMaxHeightPx, maxRowPx);
+      }
+
+      string text = string.Empty;
+      if (config.Kind == ReportTableColumnKind.DescriptionAndSnapshot
+          || config.Kind == ReportTableColumnKind.TitleAndSnapshot)
+      {
+        text = ReportTableCellText.Format(row, config, groups, includeTimeInDates);
+      }
+
+      var slices = new List<ExcelSheetSlice>();
+      int imageStartY = ExcelImagePaddingPx;
+      if (!string.IsNullOrWhiteSpace(text))
+      {
+        List<string> textChunks = SplitExcelTextToRowChunks(text, columnWidthPx, maxRowPx);
+        for (int i = 0; i < textChunks.Count; i++)
+        {
+          slices.Add(new ExcelSheetSlice
+          {
+            Text = textChunks[i],
+            ContentHeightPx = MeasureExcelTextHeightPx(textChunks[i], columnWidthPx)
+          });
+        }
+
+        imageStartY = slices[slices.Count - 1].ContentHeightPx + ExcelImageGapPx;
+      }
+
+      List<ExcelSheetSlice> imageSlices = PackExcelSnapshots(
+        row.GetExistingSnapshotPaths(),
+        columnWidthPx,
+        imageMaxWidthPx,
+        imageMaxHeightPx,
+        maxRowPx,
+        slices.Count == 0 ? ExcelImagePaddingPx : imageStartY);
+
+      if (imageSlices.Count == 0)
+      {
+        if (slices.Count == 0)
+          slices.Add(new ExcelSheetSlice { ContentHeightPx = ExcelTextLinePx });
+        return slices;
+      }
+
+      if (slices.Count == 0)
+        return imageSlices;
+
+      ExcelSheetSlice lastText = slices[slices.Count - 1];
+      ExcelSheetSlice firstImages = imageSlices[0];
+      if (lastText.ContentHeightPx + firstImages.ContentHeightPx - ExcelImagePaddingPx <= maxRowPx
+          && firstImages.Pictures.Count > 0
+          && firstImages.Pictures[0].OffsetY >= lastText.ContentHeightPx)
+      {
+        lastText.Pictures.AddRange(firstImages.Pictures);
+        lastText.ContentHeightPx = Math.Max(lastText.ContentHeightPx, firstImages.ContentHeightPx);
+        for (int i = 1; i < imageSlices.Count; i++)
+          slices.Add(imageSlices[i]);
+      }
+      else
+      {
+        slices.AddRange(imageSlices);
+      }
+
+      return slices;
+    }
+
+    /// <summary>
+    /// CommentsAndSnapshot: блоки как в таблице. Текст блока сверху, снимок под ним.
+    /// </summary>
+    private static List<ExcelSheetSlice> BuildExcelCommentsSnapshotSlices(
+      ReportTableRow row,
+      ReportTableColumnConfig config,
+      IList<ReportTableUserGroup> groups,
+      int columnWidthPx,
+      int imageMaxWidthPx,
+      int imageMaxHeightPx,
+      int maxRowPx)
+    {
+      var slices = new List<ExcelSheetSlice>();
+      IReadOnlyList<ReportTableCommentsSnapshotHelper.UiBlock> blocks =
+        row?.Issue != null
+          ? ReportTableCommentsSnapshotHelper.BuildUiBlocks(row.Issue, config, groups)
+          : Array.Empty<ReportTableCommentsSnapshotHelper.UiBlock>();
+
+      if (blocks.Count == 0 && row != null)
+      {
+        foreach (string path in row.GetExistingSnapshotPaths())
+        {
+          blocks = blocks.Concat(new[]
+          {
+            new ReportTableCommentsSnapshotHelper.UiBlock { ImagePath = path }
+          }).ToList();
+        }
+      }
+
+      foreach (ReportTableCommentsSnapshotHelper.UiBlock block in blocks)
+      {
+        bool hasImage = !string.IsNullOrWhiteSpace(block.ImagePath) && File.Exists(block.ImagePath);
+        if (!hasImage)
+        {
+          if (string.IsNullOrWhiteSpace(block.Text))
+            continue;
+          slices.AddRange(SplitExcelTextSlices(block.Text, columnWidthPx, maxRowPx));
+          continue;
+        }
+
+        if (!TryMeasureFittedImage(
+              block.ImagePath,
+              imageMaxWidthPx,
+              imageMaxHeightPx,
+              maxRowPx,
+              out int imgW,
+              out int imgH))
+        {
+          if (!string.IsNullOrWhiteSpace(block.Text))
+            slices.AddRange(SplitExcelTextSlices(block.Text, columnWidthPx, maxRowPx));
+          continue;
+        }
+
+        int textBudget = Math.Max(
+          0,
+          maxRowPx - ExcelImagePaddingPx - imgH - ExcelImageGapPx - ExcelImagePaddingPx);
+        string head = block.Text ?? string.Empty;
+        string tail = string.Empty;
+        if (!string.IsNullOrWhiteSpace(head) && MeasureExcelTextHeightPx(head, columnWidthPx) > textBudget)
+          SplitExcelTextByHeight(head, columnWidthPx, textBudget, out head, out tail);
+
+        int textHeight = string.IsNullOrWhiteSpace(head)
+          ? ExcelImagePaddingPx
+          : MeasureExcelTextHeightPx(head, columnWidthPx);
+        int imageOffsetY = string.IsNullOrWhiteSpace(head)
+          ? ExcelImagePaddingPx
+          : textHeight + ExcelImageGapPx;
+
+        slices.Add(new ExcelSheetSlice
+        {
+          Text = head ?? string.Empty,
+          ContentHeightPx = imageOffsetY + imgH + ExcelImagePaddingPx,
+          Pictures =
+          {
+            new ExcelSlicePicture
+            {
+              Path = block.ImagePath,
+              OffsetX = ExcelImagePaddingPx,
+              OffsetY = imageOffsetY,
+              Width = imgW,
+              Height = imgH
+            }
+          }
+        });
+
+        if (!string.IsNullOrWhiteSpace(tail))
+          slices.AddRange(SplitExcelTextSlices(tail, columnWidthPx, maxRowPx));
+      }
+
+      if (slices.Count == 0)
+        slices.Add(new ExcelSheetSlice { ContentHeightPx = ExcelTextLinePx });
+
+      return slices;
+    }
+
+    private static List<ExcelSheetSlice> PackExcelSnapshots(
+      IReadOnlyList<string> imagePaths,
+      int columnWidthPx,
+      int imageMaxWidthPx,
+      int imageMaxHeightPx,
+      int maxRowPx,
+      int startOffsetY)
+    {
+      var slices = new List<ExcelSheetSlice>();
+      if (imagePaths == null || imagePaths.Count == 0)
+        return slices;
+
+      var current = new ExcelSheetSlice { ContentHeightPx = Math.Max(startOffsetY, ExcelImagePaddingPx) };
+      int x = ExcelImagePaddingPx;
+      int y = Math.Max(startOffsetY, ExcelImagePaddingPx);
+      int rowBandHeight = 0;
+
+      foreach (string imagePath in imagePaths)
+      {
+        if (!TryMeasureFittedImage(
+              imagePath, imageMaxWidthPx, imageMaxHeightPx, maxRowPx, out int imgW, out int imgH))
+          continue;
+
+        bool placed = false;
+        int guard = 0;
+        while (!placed && guard++ < 8)
+        {
+          bool wrap = x > ExcelImagePaddingPx && x + imgW + ExcelImagePaddingPx > columnWidthPx;
+          if (wrap)
+          {
+            x = ExcelImagePaddingPx;
+            y += rowBandHeight + ExcelImageGapPx;
+            rowBandHeight = 0;
+          }
+
+          bool overflow = y + imgH + ExcelImagePaddingPx > maxRowPx;
+          if (overflow)
+          {
+            if (current.Pictures.Count > 0)
+            {
+              current.ContentHeightPx = Math.Max(
+                current.ContentHeightPx,
+                y + rowBandHeight + ExcelImagePaddingPx);
+              slices.Add(current);
+              current = new ExcelSheetSlice { ContentHeightPx = ExcelImagePaddingPx };
+            }
+
+            x = ExcelImagePaddingPx;
+            y = ExcelImagePaddingPx;
+            rowBandHeight = 0;
+            continue;
+          }
+
+          current.Pictures.Add(new ExcelSlicePicture
+          {
+            Path = imagePath,
+            OffsetX = x,
+            OffsetY = y,
+            Width = imgW,
+            Height = imgH
+          });
+          x += imgW + ExcelImageGapPx;
+          rowBandHeight = Math.Max(rowBandHeight, imgH);
+          current.ContentHeightPx = Math.Max(
+            current.ContentHeightPx,
+            y + rowBandHeight + ExcelImagePaddingPx);
+          placed = true;
+        }
+      }
+
+      if (current.Pictures.Count > 0)
+        slices.Add(current);
+
+      return slices;
+    }
+
+    private static void WriteExcelFlowingSlice(
+      IXLWorksheet sheet,
+      IXLCell cell,
+      ExcelSheetSlice slice,
+      IDictionary<int, int> imageColumnWidthPx)
+    {
+      if (slice == null)
+        return;
+
+      if (!string.IsNullOrEmpty(slice.Text))
+        cell.Value = slice.Text;
+
+      foreach (ExcelSlicePicture spec in slice.Pictures)
+      {
+        ExcelPlacedPicture placed = TryPlaceSizedPicture(
+          sheet, cell, spec.Path, spec.OffsetX, spec.OffsetY, spec.Width, spec.Height);
+        if (placed == null)
+          continue;
+
+        int widthPx = spec.OffsetX + spec.Width + ExcelImagePaddingPx;
+        if (!imageColumnWidthPx.TryGetValue(placed.Column, out int current) || widthPx > current)
+          imageColumnWidthPx[placed.Column] = widthPx;
+      }
+    }
+
+    /// <summary>Ставит снимок в ячейку с заданным смещением и размером.</summary>
+    private static ExcelPlacedPicture TryPlaceSizedPicture(
       IXLWorksheet sheet,
       IXLCell cell,
       string imagePath,
-      int maxWidthPx,
-      int maxHeightPx,
-      int offsetY)
+      int offsetX,
+      int offsetY,
+      int width,
+      int height)
     {
       try
       {
         IXLPicture picture = sheet.AddPicture(imagePath);
-        picture.MoveTo(cell, ExcelImagePaddingPx, offsetY);
-        FitExcelPicture(picture, maxWidthPx, maxHeightPx);
+        picture.MoveTo(cell, offsetX, offsetY);
+        picture.WithSize(Math.Max(1, width), Math.Max(1, height));
         picture.WithPlacement(XLPicturePlacement.Move);
         return new ExcelPlacedPicture
         {
           Picture = picture,
           Column = cell.Address.ColumnNumber,
+          OffsetX = offsetX,
           OffsetY = offsetY
         };
       }
@@ -1288,73 +1797,156 @@ namespace Bcfier.ReportTable
     }
 
     /// <summary>Вписывает картинку в бокс, пропорции сохраняет, мелкие не растягивает.</summary>
-    private static void FitExcelPicture(IXLPicture picture, int maxWidthPx, int maxHeightPx)
+    private static bool TryMeasureFittedImage(
+      string imagePath,
+      int maxWidthPx,
+      int maxHeightPx,
+      int maxRowPx,
+      out int width,
+      out int height)
     {
-      int originalWidth = Math.Max(1, picture.OriginalWidth);
-      int originalHeight = Math.Max(1, picture.OriginalHeight);
-      double scale = Math.Min(
-        Math.Min(maxWidthPx / (double)originalWidth, maxHeightPx / (double)originalHeight),
-        1.0);
-      int width = Math.Max(1, (int)Math.Round(originalWidth * scale));
-      int height = Math.Max(1, (int)Math.Round(originalHeight * scale));
-      picture.WithSize(width, height);
+      width = 0;
+      height = 0;
+      if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath))
+        return false;
+
+      try
+      {
+        int originalWidth;
+        int originalHeight;
+        using (Image image = Image.FromFile(imagePath))
+        {
+          originalWidth = Math.Max(1, image.Width);
+          originalHeight = Math.Max(1, image.Height);
+        }
+
+        double scale = Math.Min(
+          Math.Min(maxWidthPx / (double)originalWidth, maxHeightPx / (double)originalHeight),
+          1.0);
+        width = Math.Max(1, (int)Math.Round(originalWidth * scale));
+        height = Math.Max(1, (int)Math.Round(originalHeight * scale));
+
+        int maxImageHeight = Math.Max(1, maxRowPx - ExcelImagePaddingPx * 2);
+        if (height > maxImageHeight)
+        {
+          double shrink = maxImageHeight / (double)height;
+          width = Math.Max(1, (int)Math.Round(width * shrink));
+          height = maxImageHeight;
+        }
+
+        return true;
+      }
+      catch
+      {
+        return false;
+      }
     }
 
-    /// <summary>
-    /// Если стопка снимков выше лимита строки Excel, уменьшает картинки и сдвигает их вверх.
-    /// </summary>
-    private static int FitExcelRowImagesToMaxHeight(
-      IXLWorksheet sheet,
-      int row,
-      int contentHeightPx,
-      IList<ExcelPlacedPicture> pictures)
+    private static List<ExcelSheetSlice> SplitExcelTextSlices(
+      string text,
+      int columnWidthPx,
+      int maxRowPx)
     {
-      int maxContentPx = ExcelRowHeightToPixels(ExcelMaxRowHeightPt);
-      if (contentHeightPx <= maxContentPx || pictures == null || pictures.Count == 0)
-        return Math.Max(contentHeightPx, 0);
-
-      int lowestBottom = 0;
-      foreach (ExcelPlacedPicture placed in pictures)
-        lowestBottom = Math.Max(lowestBottom, placed.OffsetY + placed.Picture.Height);
-
-      int available = Math.Max(1, maxContentPx - ExcelImagePaddingPx);
-      if (lowestBottom <= available)
-        return Math.Min(contentHeightPx, maxContentPx);
-
-      double scale = available / (double)lowestBottom;
-      int newContentPx = ExcelImagePaddingPx;
-      foreach (ExcelPlacedPicture placed in pictures)
+      var slices = new List<ExcelSheetSlice>();
+      foreach (string chunk in SplitExcelTextToRowChunks(text, columnWidthPx, maxRowPx))
       {
-        int width = Math.Max(1, (int)Math.Round(placed.Picture.Width * scale));
-        int height = Math.Max(1, (int)Math.Round(placed.Picture.Height * scale));
-        int offsetY = Math.Max(0, (int)Math.Round(placed.OffsetY * scale));
-        placed.Picture.WithSize(width, height);
-        placed.Picture.MoveTo(sheet.Cell(row, placed.Column), ExcelImagePaddingPx, offsetY);
-        placed.Picture.WithPlacement(XLPicturePlacement.Move);
-        placed.OffsetY = offsetY;
-        newContentPx = Math.Max(newContentPx, offsetY + height + ExcelImagePaddingPx);
+        slices.Add(new ExcelSheetSlice
+        {
+          Text = chunk,
+          ContentHeightPx = MeasureExcelTextHeightPx(chunk, columnWidthPx)
+        });
       }
 
-      return Math.Min(newContentPx, maxContentPx);
+      return slices;
     }
 
-    /// <summary>Запоминает максимальную ширину снимка в столбце после подгонки строки.</summary>
-    private static void RememberExcelImageColumnWidths(
-      IDictionary<int, int> imageColumnWidthPx,
-      IList<ExcelPlacedPicture> pictures)
+    private static List<string> SplitExcelTextToRowChunks(
+      string text,
+      int columnWidthPx,
+      int maxRowPx)
     {
-      if (imageColumnWidthPx == null || pictures == null)
+      var chunks = new List<string>();
+      string rest = text ?? string.Empty;
+      int guard = 0;
+      while (!string.IsNullOrEmpty(rest) && guard++ < 10000)
+      {
+        SplitExcelTextByHeight(rest, columnWidthPx, maxRowPx, out string head, out rest);
+        if (string.IsNullOrEmpty(head))
+        {
+          chunks.Add(rest);
+          break;
+        }
+
+        chunks.Add(head);
+      }
+
+      if (chunks.Count == 0)
+        chunks.Add(string.Empty);
+      return chunks;
+    }
+
+    private static void SplitExcelTextByHeight(
+      string text,
+      int columnWidthPx,
+      int maxHeightPx,
+      out string head,
+      out string tail)
+    {
+      head = string.Empty;
+      tail = string.Empty;
+      if (string.IsNullOrEmpty(text))
         return;
 
-      foreach (ExcelPlacedPicture placed in pictures)
+      List<string> lines = WrapExcelTextLines(text, columnWidthPx);
+      int maxLines = Math.Max(1, (Math.Max(maxHeightPx, ExcelTextLinePx) - ExcelImagePaddingPx * 2) / ExcelTextLinePx);
+      if (lines.Count <= maxLines)
       {
-        if (placed?.Picture == null || placed.Column <= 0)
-          continue;
-
-        int widthPx = ExcelImagePaddingPx + placed.Picture.Width + ExcelImagePaddingPx;
-        if (!imageColumnWidthPx.TryGetValue(placed.Column, out int current) || widthPx > current)
-          imageColumnWidthPx[placed.Column] = widthPx;
+        head = text;
+        return;
       }
+
+      head = string.Join("\n", lines.Take(maxLines));
+      tail = string.Join("\n", lines.Skip(maxLines));
+    }
+
+    private static int MeasureExcelTextHeightPx(string text, int columnWidthPx)
+    {
+      if (string.IsNullOrWhiteSpace(text))
+        return ExcelImagePaddingPx * 2;
+
+      int lines = Math.Max(1, WrapExcelTextLines(text, columnWidthPx).Count);
+      return ExcelImagePaddingPx + lines * ExcelTextLinePx + ExcelImagePaddingPx;
+    }
+
+    private static List<string> WrapExcelTextLines(string text, int columnWidthPx)
+    {
+      var result = new List<string>();
+      int charsPerLine = Math.Max(
+        8,
+        (Math.Max(columnWidthPx, ExcelColumnMaxDigitWidthPx) - ExcelImagePaddingPx * 2)
+        / ExcelColumnMaxDigitWidthPx);
+
+      string normalized = (text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
+      foreach (string paragraph in normalized.Split('\n'))
+      {
+        if (paragraph.Length == 0)
+        {
+          result.Add(string.Empty);
+          continue;
+        }
+
+        int index = 0;
+        while (index < paragraph.Length)
+        {
+          int take = Math.Min(charsPerLine, paragraph.Length - index);
+          result.Add(paragraph.Substring(index, take));
+          index += take;
+        }
+      }
+
+      if (result.Count == 0)
+        result.Add(string.Empty);
+      return result;
     }
 
     /// <summary>Расширяет столбец, если снимок шире текущей ячейки.</summary>
@@ -1412,32 +2004,29 @@ namespace Bcfier.ReportTable
       return Math.Max(0, (int)pixels);
     }
 
-    private sealed class ExcelImageCellLayout
-    {
-      public int Count { get; set; }
-      public int ContentHeightPx { get; set; }
-      public List<ExcelPlacedPicture> Pictures { get; } = new List<ExcelPlacedPicture>();
-    }
-
     private sealed class ExcelPlacedPicture
     {
       public IXLPicture Picture { get; set; }
       public int Column { get; set; }
+      public int OffsetX { get; set; }
       public int OffsetY { get; set; }
     }
 
-    private static int CountTextLines(string text)
+    /// <summary>Фрагмент содержимого колонки Excel, который укладывается в одну строку листа.</summary>
+    private sealed class ExcelSheetSlice
     {
-      if (string.IsNullOrEmpty(text))
-        return 0;
-      int lines = 1;
-      for (int i = 0; i < text.Length; i++)
-      {
-        if (text[i] == '\n')
-          lines++;
-      }
+      public string Text { get; set; } = string.Empty;
+      public int ContentHeightPx { get; set; }
+      public List<ExcelSlicePicture> Pictures { get; } = new List<ExcelSlicePicture>();
+    }
 
-      return lines;
+    private sealed class ExcelSlicePicture
+    {
+      public string Path { get; set; }
+      public int OffsetX { get; set; }
+      public int OffsetY { get; set; }
+      public int Width { get; set; }
+      public int Height { get; set; }
     }
 
     private static string RenderHtmlCell(

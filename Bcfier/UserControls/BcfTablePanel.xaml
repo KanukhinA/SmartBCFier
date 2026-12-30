@@ -241,6 +241,12 @@
           <Setter.Value>
             <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
               <MenuItem
+                Header="{x:Static loc:Loc.PasteViewpoint}"
+                Command="{x:Static data:Commands.PasteViewpoint}"
+                CommandParameter="{Binding Issue}"
+                CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+              <Separator />
+              <MenuItem
                 Header="{x:Static loc:Loc.TableRowDeleteIssue}"
                 Command="{x:Static data:Commands.DeleteIssues}"
                 CommandParameter="{Binding Issue}"

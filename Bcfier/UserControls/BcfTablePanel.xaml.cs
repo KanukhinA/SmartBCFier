@@ -523,6 +523,9 @@ namespace Bcfier.UserControls
 
     public void RefreshRows()
     {
+      if (Visibility != Visibility.Visible)
+        return;
+
       BcfFile selectedBeforeLayout = GetSelectedFile();
       bool fileChanged = !ReferenceEquals(selectedBeforeLayout, _layoutSourceFile);
 
@@ -569,6 +572,16 @@ namespace Bcfier.UserControls
       SyncCustomFieldsPanel();
       InvalidateSnapshotRowHeights();
       ScheduleTableAddIssueLayout();
+
+      // Фоново прогреваем миниатюры снимков, чтобы скролл не декодировал PNG на UI-потоке.
+      var snapshotPaths = _rows
+        .Where(r => r?.Issue?.Viewpoints != null)
+        .SelectMany(r => r.Issue.Viewpoints)
+        .Select(vp => vp?.SnapshotPath)
+        .Where(p => !string.IsNullOrWhiteSpace(p))
+        .ToList();
+      if (snapshotPaths.Count > 0)
+        ImagingUtils.PreloadThumbnailsAsync(snapshotPaths, ImagingUtils.DetailThumbnailPixelWidth);
 
       if (restoreScroll)
         RestoreGridScroll(savedV, savedH);
@@ -641,31 +654,22 @@ namespace Bcfier.UserControls
       // Во время ресайза колонки высота/ширина ячеек плывут — откладываем до MouseUp.
       if (_columnResizeInProgress || _updatingTableLayout)
         return;
+
+      if (Math.Abs(e.NewSize.Width - e.PreviousSize.Width) > 1.0)
+        RestoreStarColumnsIfUnderfilled(e.NewSize.Width);
+
       ScheduleTableAddIssueLayout();
     }
 
     /// <summary>
-    /// Border.ClipToBounds не учитывает CornerRadius: прямоугольная шапка иначе
-    /// торчит из скругления или оставляет белые углы на фоне карточки.
+    /// Не вешаем непрямоугольный Geometry-клип на TableHostContent:
+    /// на развёрнутом окне антиалиасинговый Geometry-клип поверх DataGrid тормозит скролл.
+    /// Скругление верхних углов задано у шапки таблицы и внешней рамки.
     /// </summary>
     private void ApplyTableHostRoundedClip()
     {
-      if (TableHost == null || TableHostContent == null)
-        return;
-
-      double width = TableHostContent.ActualWidth;
-      double height = TableHostContent.ActualHeight;
-      if (width <= 0 || height <= 0)
-      {
+      if (TableHostContent != null && TableHostContent.Clip != null)
         TableHostContent.Clip = null;
-        return;
-      }
-
-      // Рамка карточки рисуется поверх и в BorderThickness не входит.
-      double radius = Math.Max(0, TableHost.CornerRadius.TopLeft - 1);
-      var clip = new RectangleGeometry(new Rect(0, 0, width, height), radius, radius);
-      clip.Freeze();
-      TableHostContent.Clip = clip;
     }
 
     private void ScheduleTableAddIssueLayout()
@@ -706,6 +710,27 @@ namespace Bcfier.UserControls
         double available = TableHost.ActualHeight;
         double maxGridH = Math.Max(0, available - buttonH);
 
+        double headerH = IssuesGrid.ColumnHeaderHeight;
+        if (double.IsNaN(headerH) || headerH <= 0)
+          headerH = 36;
+        double minRowH = IssuesGrid.MinRowHeight;
+        if (double.IsNaN(minRowH) || minRowH <= 0)
+          minRowH = 36;
+
+        // Быстрый путь для больших таблиц: если даже по MinRowHeight таблица выше окна,
+        // кнопка «+ замечание» заведомо закреплена снизу — пропускаем UpdateLayout и обмер строк.
+        if (EmptyHint.Visibility != Visibility.Visible
+            && IssuesGrid.Visibility == Visibility.Visible
+            && _rows.Count > 0
+            && headerH + _rows.Count * minRowH > maxGridH + 0.5)
+        {
+          IssuesContentRow.Height = new GridLength(1, GridUnitType.Star);
+          TableFillerRow.Height = new GridLength(0);
+          if (IssuesGrid.VerticalScrollBarVisibility != ScrollBarVisibility.Auto)
+            IssuesGrid.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+          return;
+        }
+
         // Сначала даём сетке всю высоту: иначе ActualHeight строки остаётся старой
         // после добавления снимка, и вместо роста строки появляется скролл.
         IssuesContentRow.Height = new GridLength(1, GridUnitType.Star);
@@ -718,11 +743,15 @@ namespace Bcfier.UserControls
         {
           IssuesContentRow.Height = new GridLength(Math.Max(contentH, 1));
           TableFillerRow.Height = new GridLength(1, GridUnitType.Star);
+          if (IssuesGrid.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled)
+            IssuesGrid.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
         }
         else
         {
           IssuesContentRow.Height = new GridLength(1, GridUnitType.Star);
           TableFillerRow.Height = new GridLength(0);
+          if (IssuesGrid.VerticalScrollBarVisibility != ScrollBarVisibility.Auto)
+            IssuesGrid.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         }
       }
       finally
@@ -770,7 +799,12 @@ namespace Bcfier.UserControls
       if (avg < minRow)
         avg = minRow;
 
-      return header + avg * _rows.Count + 2;
+      double hScrollBarH = 0;
+      ScrollViewer sv = FindIssuesGridScrollViewer();
+      if (sv != null && sv.ComputedHorizontalScrollBarVisibility == Visibility.Visible)
+        hScrollBarH = Math.Max(SystemParameters.HorizontalScrollBarHeight, 16);
+
+      return Math.Ceiling(header + avg * _rows.Count + hScrollBarH + 4);
     }
 
     /// <summary>
@@ -1455,30 +1489,69 @@ namespace Bcfier.UserControls
       }
 
       UpdateColumnHeaderStates();
-      ScheduleFreezeStarColumnWidths();
+      TrackFlexibleColumns();
+    }
+
+    private readonly HashSet<DataGridColumn> _flexibleColumns = new HashSet<DataGridColumn>();
+
+    private void TrackFlexibleColumns()
+    {
+      _flexibleColumns.Clear();
+      if (IssuesGrid?.Columns == null)
+        return;
+      foreach (DataGridColumn column in IssuesGrid.Columns)
+      {
+        if (column.Width.IsStar)
+          _flexibleColumns.Add(column);
+      }
     }
 
     /// <summary>
-    /// Star-колонки при ручном ресайзе в WPF DataGrid перераспределяют место между собой —
-    /// ширина «прыгает». После первой раскладки переводим их в пиксели по ActualWidth.
+    /// Если после ручного ресайза колонки были переведены в пиксели, а окно расширили
+    /// (например, развернули на весь экран), возвращаем гибкие колонки в Star
+    /// с сохранением пропорций пользователя — чтобы справа не оставалось пустое место.
     /// </summary>
-    private void ScheduleFreezeStarColumnWidths()
+    private void RestoreStarColumnsIfUnderfilled(double availableWidth)
     {
-      if (_freezeWidthsScheduled)
+      if (IssuesGrid?.Columns == null || IssuesGrid.Columns.Count == 0 || _flexibleColumns.Count == 0)
         return;
-      _freezeWidthsScheduled = true;
-      _freezeWidthsRetries = 0;
-      Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(TryFreezeStarColumnWidths));
+      if (HasStarColumns())
+        return;
+      if (availableWidth <= 0)
+        return;
+
+      double totalWidth = 0;
+      foreach (DataGridColumn column in IssuesGrid.Columns)
+      {
+        if (column.Visibility != Visibility.Visible)
+          continue;
+        double w = column.ActualWidth > 0 ? column.ActualWidth : column.Width.DisplayValue;
+        totalWidth += w;
+      }
+
+      // Если столбцы уже шире окна (пользователь включил горизонтальный скролл) — не сжимаем.
+      if (totalWidth >= availableWidth - 24)
+        return;
+
+      foreach (DataGridColumn column in IssuesGrid.Columns)
+      {
+        if (!_flexibleColumns.Contains(column))
+          continue;
+        double weight = column.ActualWidth > 0 ? column.ActualWidth : column.Width.DisplayValue;
+        if (weight <= 0)
+          weight = column.MinWidth > 0 ? column.MinWidth : 80;
+        column.Width = new DataGridLength(weight, DataGridLengthUnitType.Star);
+      }
     }
 
     private void IssuesGrid_PreviewMouseLeftButtonDownColumnResize(object sender, MouseButtonEventArgs e)
     {
-      // До начала drag у gripper'а — иначе первый жест ресайза всё ещё идёт по Star.
-      if (HasStarColumns())
-        FreezeStarColumnWidths();
-
       if (!IsColumnHeaderResizeGripper(e.OriginalSource as DependencyObject))
         return;
+
+      // До начала drag у gripper'а переводим Star → Pixel, чтобы соседние колонки не «прыгали».
+      if (HasStarColumns())
+        FreezeStarColumnWidths();
 
       _columnResizeInProgress = true;
     }

@@ -38,14 +38,19 @@ namespace Bcfier.Revit
     public IReadOnlyCollection<string> InitialElementIds => _initialElementIds;
 
     public AddViewRevit(Markup issue, string bcfTempFolder, UIDocument uidoc)
-      : this(issue, bcfTempFolder, uidoc, null)
+      : this(issue, bcfTempFolder, uidoc, null, null)
     {
     }
 
     /// <summary>
     /// Диалог добавления или правки viewpoint.
     /// </summary>
-    public AddViewRevit(Markup issue, string bcfTempFolder, UIDocument uidoc, ViewPoint editingViewpoint)
+    public AddViewRevit(
+      Markup issue,
+      string bcfTempFolder,
+      UIDocument uidoc,
+      ViewPoint editingViewpoint,
+      System.Windows.Media.Imaging.BitmapSource preCapturedSnapshot = null)
     {
       try
       {
@@ -79,77 +84,44 @@ namespace Bcfier.Revit
             : selectedRevitIds.Select(id => id.GetValue().ToString()),
           StringComparer.OrdinalIgnoreCase);
 
-        var candidates = RevitView.BuildCandidateComponents(
-          uidoc,
-          out Dictionary<string, string> familyNames,
-          out Dictionary<string, string> typeNames,
-          out bool exceedsLimit);
+        string versionName = uidoc.Document.Application.VersionName;
+        var selectionComponents = new List<BcfComponent>();
+        var selFamilyNames = new Dictionary<string, string>();
+        var selTypeNames = new Dictionary<string, string>();
 
-        if (exceedsLimit)
+        IEnumerable<ElementId> seedIds = isEdit
+          ? selectedIdStrings
+              .Select(id => int.TryParse(id, out int n) ? RevitIdHelper.FromInt(n) : ElementId.InvalidElementId)
+              .Where(id => id != ElementId.InvalidElementId)
+          : selectedRevitIds;
+
+        foreach (ElementId id in seedIds)
         {
-          // Слишком много элементов в виде: показываем только текущий Selection / связанные.
-          string versionName = uidoc.Document.Application.VersionName;
-          var selectionComponents = new List<BcfComponent>();
-          var selFamilyNames = new Dictionary<string, string>();
-          var selTypeNames = new Dictionary<string, string>();
-
-          IEnumerable<ElementId> seedIds = isEdit
-            ? selectedIdStrings
-                .Select(id => int.TryParse(id, out int n) ? RevitIdHelper.FromInt(n) : ElementId.InvalidElementId)
-                .Where(id => id != ElementId.InvalidElementId)
-            : selectedRevitIds;
-
-          foreach (ElementId id in seedIds)
-          {
-            Element element = uidoc.Document.GetElement(id);
-            if (!RevitView.IsSelectableViewpointElement(element))
-              continue;
-            selectionComponents.Add(RevitView.ToComponent(uidoc.Document, id, versionName));
-            string key = id.GetValue().ToString();
-            RevitView.GetElementDisplayNames(element, out string fn, out string tn);
-            selFamilyNames[key] = fn;
-            selTypeNames[key] = tn;
-          }
-          _selectorViewModel.LoadFromSelection(
-            selectionComponents.ToArray(), selectionComponents.ToArray(),
-            selFamilyNames, selTypeNames);
-        }
-        else
-        {
-          // В режиме правки дополняем кандидатов уже связанными элементами, если их нет в виде.
-          var candidateList = candidates.ToList();
-          if (isEdit)
-          {
-            string versionName = uidoc.Document.Application.VersionName;
-            foreach (string idText in selectedIdStrings)
-            {
-              if (candidateList.Any(c => string.Equals(c.AuthoringToolId, idText, StringComparison.OrdinalIgnoreCase)))
-                continue;
-              if (!int.TryParse(idText, out int intId))
-                continue;
-              ElementId elementId = RevitIdHelper.FromInt(intId);
-              Element element = uidoc.Document.GetElement(elementId);
-              if (!RevitView.IsSelectableViewpointElement(element))
-                continue;
-              BcfComponent component = RevitView.ToComponent(uidoc.Document, elementId, versionName);
-              candidateList.Add(component);
-              RevitView.GetElementDisplayNames(element, out string fn, out string tn);
-              familyNames[idText] = fn;
-              typeNames[idText] = tn;
-            }
-          }
-
-          var currentSelection = candidateList
-            .Where(c => selectedIdStrings.Contains(c.AuthoringToolId))
-            .ToArray();
-
-          _selectorViewModel.LoadFromSelection(currentSelection, candidateList.ToArray(), familyNames, typeNames);
+          Element element = uidoc.Document.GetElement(id);
+          if (!RevitView.IsSelectableViewpointElement(element))
+            continue;
+          selectionComponents.Add(RevitView.ToComponent(uidoc.Document, id, versionName));
+          string key = id.GetValue().ToString();
+          RevitView.GetElementDisplayNames(element, out string fn, out string tn);
+          selFamilyNames[key] = fn;
+          selTypeNames[key] = tn;
         }
 
-        ElementSelector.Bind(_selectorViewModel);
+        _selectorViewModel.LoadFromSelection(
+          selectionComponents.ToArray(),
+          selectionComponents.ToArray(),
+          selFamilyNames,
+          selTypeNames);
+
+        RefreshSelectedElementsList();
 
         if (!isEdit)
-          GetRevitSnapshot();
+        {
+          if (preCapturedSnapshot != null)
+            AddViewControl.AddViewpoint(preCapturedSnapshot);
+          else
+            GetRevitSnapshot();
+        }
       }
       catch (System.Exception ex1)
       {
@@ -390,16 +362,6 @@ namespace Bcfier.Revit
       if (resolved.Count == 0)
         return;
 
-      if (ElementSelector.ViewModel == null)
-        ElementSelector.Bind(_selectorViewModel);
-
-      if (_selectorViewModel.IsManualIdMode)
-      {
-        _selectorViewModel.AppendManualIds(resolved.Select(item => item.element.Id.GetValue().ToString()));
-        ElementSelector.RefreshAfterModelPick();
-        return;
-      }
-
       var items = new List<ComponentSelectionItem>();
       foreach ((Element element, Document elementDoc, int linkInstanceId) in resolved)
       {
@@ -413,7 +375,63 @@ namespace Bcfier.Revit
       }
 
       _selectorViewModel.AddOrSelect(items);
-      ElementSelector.RefreshAfterModelPick();
+      RefreshSelectedElementsList();
+    }
+
+    /// <summary>
+    /// Обновляет таблицу выбранных элементов и видимость кнопки очистки.
+    /// </summary>
+    private void RefreshSelectedElementsList()
+    {
+      if (SelectedElementsList == null)
+        return;
+
+      var selected = _selectorViewModel.SelectedPoolItems.ToList();
+      SelectedElementsList.ItemsSource = null;
+      SelectedElementsList.ItemsSource = selected;
+
+      if (ClearElementsBtn != null)
+        ClearElementsBtn.Visibility = selected.Count > 0
+          ? System.Windows.Visibility.Visible
+          : System.Windows.Visibility.Collapsed;
+    }
+
+    private void RemoveElement_Click(object sender, RoutedEventArgs e)
+    {
+      if (sender is System.Windows.Controls.Button btn && btn.Tag is ComponentSelectionItem item)
+      {
+        _selectorViewModel.MoveToAvailable(new[] { item });
+        RefreshSelectedElementsList();
+      }
+    }
+
+    private void ClearElements_Click(object sender, RoutedEventArgs e)
+    {
+      var selected = _selectorViewModel.SelectedPoolItems.ToList();
+      if (selected.Count == 0)
+        return;
+      _selectorViewModel.MoveToAvailable(selected);
+      RefreshSelectedElementsList();
+    }
+
+    private void SelectedElementsList_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+      if (e.Key != Key.Delete || SelectedElementsList?.SelectedItems == null || SelectedElementsList.SelectedItems.Count == 0)
+        return;
+
+      var items = SelectedElementsList.SelectedItems.Cast<ComponentSelectionItem>().ToList();
+      _selectorViewModel.MoveToAvailable(items);
+      RefreshSelectedElementsList();
+      e.Handled = true;
+    }
+
+    private void SelectedElementsList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+      if (SelectedElementsList?.SelectedItem is ComponentSelectionItem item)
+      {
+        _selectorViewModel.MoveToAvailable(new[] { item });
+        RefreshSelectedElementsList();
+      }
     }
 
     /// <summary>
@@ -423,9 +441,7 @@ namespace Bcfier.Revit
       RevitView.ParseSelectedIds(_uidoc.Document, GetSelectedComponents());
 
     public BcfComponent[] GetSelectedComponents() =>
-      ElementSelector.ViewModel != null
-        ? ElementSelector.GetSelectedComponents()
-        : _selectorViewModel.GetSelectedComponents();
+      _selectorViewModel.GetSelectedComponents();
 
     /// <summary>Viewpoint сохранён, даже если DialogResult недоступен после Hide/Show.</summary>
     public bool AddViewConfirmed => AddViewControl != null && AddViewControl.Confirmed;

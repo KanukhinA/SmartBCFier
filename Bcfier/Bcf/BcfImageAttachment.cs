@@ -13,20 +13,31 @@ namespace Bcfier.Bcf
   public static class BcfImageAttachment
   {
     /// <summary>
-    /// Создаёт новый ViewPoint со snapshot PNG (≤ 1500 px) и пустым VisualizationInfo.
+    /// Создаёт новый ViewPoint со snapshot PNG (≤ 1500 px) и пустым VisualizationInfo из файла.
     /// </summary>
     public static ViewPoint AttachFromFile(BcfFile bcf, Markup issue, string sourceImagePath)
     {
-      if (bcf == null)
-        throw new ArgumentNullException(nameof(bcf));
-      if (issue?.Topic == null)
-        throw new ArgumentNullException(nameof(issue));
       if (string.IsNullOrWhiteSpace(sourceImagePath) || !File.Exists(sourceImagePath))
         throw new FileNotFoundException("Image file not found.", sourceImagePath);
 
       ImageSource image = ImagingUtils.ImageSourceFromPath(sourceImagePath);
       if (image == null)
         throw new InvalidOperationException("Failed to load image: " + sourceImagePath);
+
+      return AttachFromImageSource(bcf, issue, image);
+    }
+
+    /// <summary>
+    /// Создаёт новый ViewPoint со snapshot PNG (≤ 1500 px) и пустым VisualizationInfo из ImageSource.
+    /// </summary>
+    public static ViewPoint AttachFromImageSource(BcfFile bcf, Markup issue, ImageSource image)
+    {
+      if (bcf == null)
+        throw new ArgumentNullException(nameof(bcf));
+      if (issue?.Topic == null)
+        throw new ArgumentNullException(nameof(issue));
+      if (image == null)
+        throw new ArgumentNullException(nameof(image));
 
       string topicDir = Path.Combine(bcf.TempPath ?? string.Empty, issue.Topic.Guid);
       Directory.CreateDirectory(topicDir);

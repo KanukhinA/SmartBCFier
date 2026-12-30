@@ -18,6 +18,8 @@
   d:DesignWidth="900"
   Loaded="BcfReportPanel_OnLoaded"
   FontFamily="{DynamicResource SpFont.Ui}"
+  UseLayoutRounding="True"
+  SnapsToDevicePixels="True"
   mc:Ignorable="d">
   <UserControl.Resources>
     <ResourceDictionary>
@@ -38,10 +40,11 @@
       <src:StatusToBrushConverter x:Key="StatusToBrushConverter" />
       <Style x:Key="CompactComboBoxStyle" TargetType="ComboBox" BasedOn="{StaticResource SpComboBox}">
         <Setter Property="MinHeight" Value="30" />
-        <Setter Property="Height" Value="30" />
         <Setter Property="Padding" Value="6,2" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
       </Style>
       <Style x:Key="CompactDatePickerStyle" TargetType="DatePicker" BasedOn="{StaticResource SpDatePicker}">
         <Setter Property="MinHeight" Value="30" />
@@ -56,14 +59,27 @@
     </ResourceDictionary>
   </UserControl.Resources>
   <Grid Background="{StaticResource SpBrush.Surface}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
     <Grid.ColumnDefinitions>
       <!-- Фиксированная ширина: при росте окна растёт правая колонка; левую меняет только splitter -->
       <ColumnDefinition x:Name="IssuesColumn" Width="320" MinWidth="300" />
       <ColumnDefinition Width="3" />
       <ColumnDefinition Width="*" MinWidth="420" />
     </Grid.ColumnDefinitions>
+    <!-- Общие поля уровня документа: во всю ширину под вкладкой, над списком и карточкой -->
+    <local:CustomFieldsDisplay
+      x:Name="CustomFieldsBlock"
+      Grid.Row="0"
+      Grid.ColumnSpan="3"
+      CompactHorizontal="True"
+      ShowRemoveOnHover="True"
+      BcfFile="{Binding}"
+      FieldsChanged="CustomFieldsBlock_FieldsChanged" />
     <!--  MAIN GRID - COLUMN 1  -->
-    <Grid Background="{StaticResource SpBrush.Inset}">
+    <Grid Grid.Row="1" Grid.Column="0" Background="{StaticResource SpBrush.Inset}">
       <Grid.RowDefinitions>
         <RowDefinition Height="auto" />
         <RowDefinition Height="*" />
@@ -117,7 +133,7 @@
             Background="Transparent"
             BorderThickness="0"
             AlternationCount="2"
-            VerticalAlignment="Top"
+            VerticalAlignment="Stretch"
             IsSynchronizedWithCurrentItem="True"
             ItemContainerStyle="{StaticResource IssueListStyle}"
             ItemsSource="{Binding View}"
@@ -130,7 +146,16 @@
             >
         <ListView.ItemTemplate>
           <DataTemplate>
-            <Grid>
+            <Grid Background="Transparent">
+              <Grid.ContextMenu>
+                <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                  <MenuItem
+                    Header="{x:Static loc:Loc.PasteViewpoint}"
+                    Command="{x:Static data:Commands.PasteViewpoint}"
+                    CommandParameter="{Binding}"
+                    CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                </ContextMenu>
+              </Grid.ContextMenu>
               <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -151,7 +176,7 @@
                 ClipToBounds="True">
                 <Image
                   Style="{StaticResource ImageNullSource}"
-                  Source="{Binding Viewpoints[0].SnapshotPath, Converter={StaticResource PathToImageConv}, ConverterParameter=List, UpdateSourceTrigger=PropertyChanged}"
+                  Source="{Binding FirstSnapshotPath, Converter={StaticResource PathToImageConv}, ConverterParameter=List, UpdateSourceTrigger=PropertyChanged}"
                   Stretch="Uniform"
                   HorizontalAlignment="Stretch"
                   VerticalAlignment="Stretch"
@@ -327,7 +352,7 @@
     </Grid>
     <!--  MAIN GRID - COLUMN 2  -->
     <GridSplitter
-      Grid.RowSpan="3"
+      Grid.Row="1"
       Grid.Column="1"
       Width="3"
       Margin="0"
@@ -339,22 +364,44 @@
       Background="{StaticResource SpBrush.BorderSubtle}"
       BorderThickness="0" />
     <!--  MAIN GRID - COLUMN 3  -->
-    <!--    -->
+    <!-- Прокручиваемая карточка (Row 0) + закреплённая снизу панель кнопок добавления вида/картинки (Row 1) -->
     <Grid
+      Grid.Row="1"
       Grid.Column="2"
       Background="{StaticResource SpBrush.Card}"
       DataContext="{Binding ElementName=IssueList, Path=SelectedItem}"
       Visibility="{Binding ElementName=IssueList, Path=SelectedItems.Count, Converter={StaticResource IntVisibConverter}}">
       <Grid.RowDefinitions>
-        <RowDefinition Height="Auto" />
         <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+    <ScrollViewer
+      x:Name="IssueDetailsScroll"
+      Grid.Row="0"
+      Background="{StaticResource SpBrush.Card}"
+      HorizontalScrollBarVisibility="Disabled"
+      VerticalScrollBarVisibility="Auto"
+      CanContentScroll="False">
+      <ScrollViewer.ContextMenu>
+        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+          <MenuItem
+            Header="{x:Static loc:Loc.PasteViewpoint}"
+            Command="{x:Static data:Commands.PasteViewpoint}"
+            CommandParameter="{Binding}"
+            CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+        </ContextMenu>
+      </ScrollViewer.ContextMenu>
+    <Grid
+      Background="{StaticResource SpBrush.Card}">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
       <!-- Шапка issue на Card; заполненные описание/вложения — снаружи «Детали» -->
       <Grid
         Grid.Row="0"
         Margin="8,4,8,0">
         <Grid.RowDefinitions>
-          <RowDefinition Height="Auto" />
           <RowDefinition Height="Auto" />
           <RowDefinition Height="Auto" />
           <RowDefinition Height="Auto" />
@@ -377,15 +424,8 @@
           Placeholder="{x:Static loc:Loc.IssueTitle}"
           Text="{Binding Topic.Title, NotifyOnSourceUpdated=True, UpdateSourceTrigger=PropertyChanged}" />
 
-        <local:CustomFieldsDisplay
-          x:Name="CustomFieldsBlock"
-          Grid.Row="1"
-          Margin="0,0,0,4"
-          BcfFile="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}"
-          FieldsChanged="CustomFieldsBlock_FieldsChanged" />
-
         <TextBlock
-          Grid.Row="2"
+          Grid.Row="1"
           Margin="0,0,0,4"
           FontSize="11.5"
           Foreground="{StaticResource SpBrush.Muted}"
@@ -402,7 +442,7 @@
 
         <!-- Исполнитель | статус | тип | приоритет | дата -->
         <Grid
-          Grid.Row="3"
+          Grid.Row="2"
           Margin="0,0,0,4">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="1.2*" MinWidth="100" />
@@ -507,7 +547,7 @@
         <!-- Поле, заполненное хотя бы в одном замечании, снаружи «Дополнительно» на всех карточках -->
         <themes:TextPlaceholder
           x:Name="PromotedDescription"
-          Grid.Row="4"
+          Grid.Row="3"
           Style="{StaticResource CompactTextBoxStyle}"
           MinHeight="30"
           MaxHeight="72"
@@ -523,8 +563,9 @@
 
         <ComboBox
           x:Name="PromotedLabelsCombo"
-          Grid.Row="5"
-          Margin="0,0,0,4"
+          Grid.Row="4"
+          Margin="0,0,0,6"
+          VerticalAlignment="Center"
           Visibility="Collapsed"
           Style="{StaticResource CompactComboBoxStyle}"
           Tag="{x:Static loc:Loc.Labels}"
@@ -548,12 +589,12 @@
 
         <StackPanel
           x:Name="PromotedAttachments"
-          Grid.Row="6"
+          Grid.Row="5"
           Margin="0,0,0,4"
           Visibility="Collapsed">
           <TextBlock
             Margin="0,0,0,4"
-            Style="{StaticResource SpSettingsBodyText}"
+            Style="{StaticResource SpSettingsSectionTitle}"
             Text="{x:Static loc:Loc.Attachments}" />
           <ItemsControl ItemsSource="{Binding Topic.Attachments}">
             <ItemsControl.ItemTemplate>
@@ -588,12 +629,12 @@
 
         <StackPanel
           x:Name="PromotedGeneralComments"
-          Grid.Row="7"
-          Margin="0,0,0,4"
+          Grid.Row="6"
+          Margin="0,2,0,4"
           Visibility="Collapsed">
           <TextBlock
             Margin="0,0,0,4"
-            Style="{StaticResource SpSettingsBodyText}"
+            Style="{StaticResource SpSettingsSectionTitle}"
             Text="{x:Static loc:Loc.GeneralComments}" />
           <ContentControl
             Content="{Binding GeneralCommentsBlock}"
@@ -603,7 +644,7 @@
         <!-- Пустые слоты + действия добавления; не авто-раскрывается -->
         <Expander
           x:Name="IssueDetailsExpander"
-          Grid.Row="8"
+          Grid.Row="7"
           Margin="0,0,0,4"
           IsExpanded="False"
           Header="{x:Static loc:Loc.IssueMore}">
@@ -708,7 +749,7 @@
               Margin="0,0,0,8">
               <TextBlock
                 Margin="0,0,0,4"
-                Style="{StaticResource SpSettingsBodyText}"
+                Style="{StaticResource SpSettingsSectionTitle}"
                 Text="{x:Static loc:Loc.GeneralComments}" />
               <ContentControl
                 Content="{Binding GeneralCommentsBlock}"
@@ -744,36 +785,6 @@
             </ItemsControl>
           </StackPanel>
         </Expander>
-
-        <StackPanel
-          Grid.Row="9"
-          Margin="0"
-          Orientation="Horizontal"
-          HorizontalAlignment="Left">
-          <themes:ButtonIcon
-            MinHeight="28"
-            MinWidth="120"
-            Margin="0,0,8,0"
-            Padding="8,3"
-            Style="{StaticResource AddViewCommentStyle}"
-            Command="data:Commands.AddView"
-            CommandParameter="{Binding ElementName=IssueList, Path=SelectedItem}"
-            Content="{x:Static loc:Loc.AddView}"
-            IconColor="{StaticResource SpBrush.Primary}"
-            IconPath="{StaticResource IconAdd}" />
-          <themes:ButtonIcon
-            MinHeight="28"
-            MinWidth="120"
-            Margin="0,0,8,0"
-            Padding="8,3"
-            Style="{StaticResource AddViewCommentStyle}"
-            Command="data:Commands.AttachImage"
-            CommandParameter="{Binding ElementName=IssueList, Path=SelectedItem}"
-            Content="{x:Static loc:Loc.AttachImage}"
-            ToolTip="{x:Static loc:Loc.AttachImageTip}"
-            IconColor="{StaticResource SpBrush.Primary}"
-            IconPath="{StaticResource IconAdd}" />
-        </StackPanel>
       </Grid>
       <!-- <StackPanel Orientation="Horizontal" Grid.Row="1"  >
 
@@ -801,9 +812,8 @@
         ItemContainerStyle="{StaticResource ViewCommentListStyle}"
         ItemTemplate="{StaticResource ViewCommentDataTemplate}"
         ItemsSource="{Binding ElementName=IssueList, Path=SelectedItem.ViewComments}"
-        ScrollViewer.CanContentScroll="True"
         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-        ScrollViewer.VerticalScrollBarVisibility="Visible" />
+        ScrollViewer.VerticalScrollBarVisibility="Disabled" />
       <!--  VIEWPOINTS CONTROLS  -->
       <!--<DockPanel  >
         <util:ButtonIcon Command="data:Commands.AddView" CommandParameter="{Binding ElementName=IssueList, Path=SelectedItem}" ToolTip="Add View" DockPanel.Dock="Left" Name="AddViewBtn" Margin="2" Style="{StaticResource IssuesSelectedEnablerStyle}"
@@ -832,6 +842,44 @@
                             HorizontalAlignment="Left"  IconColor="#00A2E1" IconPath="{StaticResource IconList}"
                            Style="{StaticResource ViewSelectedEnablerStyle}"/>
       </DockPanel>-->
+      </Grid>
+    </ScrollViewer>
+      <!-- Закреплённая панель добавления точки обзора и картинки: всегда видна независимо от скролла и размера окна -->
+      <Border
+        Grid.Row="1"
+        Padding="8,6"
+        Background="{StaticResource SpBrush.Card}"
+        BorderBrush="{StaticResource SpBrush.BorderSubtle}"
+        BorderThickness="0,1,0,0">
+        <WrapPanel
+          Orientation="Horizontal"
+          HorizontalAlignment="Left"
+          VerticalAlignment="Center">
+          <themes:ButtonIcon
+            MinHeight="28"
+            MinWidth="120"
+            Margin="0,2,8,2"
+            Padding="8,3"
+            Style="{StaticResource AddViewCommentStyle}"
+            Command="data:Commands.AddView"
+            CommandParameter="{Binding ElementName=IssueList, Path=SelectedItem}"
+            Content="{x:Static loc:Loc.AddView}"
+            IconColor="{StaticResource SpBrush.Primary}"
+            IconPath="{StaticResource IconAdd}" />
+          <themes:ButtonIcon
+            MinHeight="28"
+            MinWidth="120"
+            Margin="0,2,8,2"
+            Padding="8,3"
+            Style="{StaticResource AddViewCommentStyle}"
+            Command="data:Commands.AttachImage"
+            CommandParameter="{Binding ElementName=IssueList, Path=SelectedItem}"
+            Content="{x:Static loc:Loc.AttachImage}"
+            ToolTip="{x:Static loc:Loc.AttachImageTip}"
+            IconColor="{StaticResource SpBrush.Primary}"
+            IconPath="{StaticResource IconAdd}" />
+        </WrapPanel>
+      </Border>
     </Grid>
   </Grid>
 </UserControl>

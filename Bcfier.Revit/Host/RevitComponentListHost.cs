@@ -23,6 +23,8 @@ namespace Bcfier.Revit.Host
         private static ExtEvntRefreshComponentLinks _refreshLinksHandler;
         private static ExternalEvent _pickEvent;
         private static ExtEvntPickModelElements _pickHandler;
+        private static ExternalEvent _completeAddViewEvent;
+        private static ExtEvntCompleteAddView _completeAddViewHandler;
         private static UIApplication _uiApp;
 
         public static void Register(UIApplication uiApp)
@@ -46,6 +48,12 @@ namespace Bcfier.Revit.Host
             {
                 _pickHandler = new ExtEvntPickModelElements();
                 _pickEvent = ExternalEvent.Create(_pickHandler);
+            }
+
+            if (_completeAddViewHandler == null)
+            {
+                _completeAddViewHandler = new ExtEvntCompleteAddView();
+                _completeAddViewEvent = ExternalEvent.Create(_completeAddViewHandler);
             }
 
             ComponentListHost.SelectInModel = SelectInModel;
@@ -89,6 +97,20 @@ namespace Bcfier.Revit.Host
             handler = _pickHandler;
             extEvent = _pickEvent;
             return handler != null && extEvent != null;
+        }
+
+        /// <summary>
+        /// Ставит действие в очередь ExternalEvent для безопасного вызова Revit API из modeless-окна.
+        /// </summary>
+        public static bool TryRunInRevitContext(Action<UIApplication> action)
+        {
+            if (action == null || _completeAddViewHandler == null || _completeAddViewEvent == null)
+                return false;
+
+            _completeAddViewHandler.Enqueue(action);
+            ExternalEventRequest request = _completeAddViewEvent.Raise();
+            return request == ExternalEventRequest.Accepted
+                || request == ExternalEventRequest.Pending;
         }
 
         /// <summary>
@@ -156,7 +178,7 @@ namespace Bcfier.Revit.Host
             }
 
             if (components != null && components.Count > 0)
-                BcfElementResolver.ResolveBatch(doc, components);
+                BcfElementResolver.ResolveBatch(doc, components, allowFullModelScan: false);
             else
                 BcfElementResolver.ResetForDocument(doc);
         }

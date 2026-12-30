@@ -10,6 +10,7 @@
   </ResourceDictionary.MergedDictionaries>
   <src:HasCoordinatesConverter x:Key="HasCoordinatesConverter" />
   <Style x:Key="IssueListStyle" TargetType="{x:Type ListViewItem}">
+    <Setter Property="Height" Value="84" />
     <Setter Property="Padding" Value="6,4" />
     <Setter Property="Margin" Value="4,2" />
     <Setter Property="BorderThickness" Value="0" />
@@ -67,8 +68,11 @@
     <Setter Property="Foreground" Value="{StaticResource SpBrush.Foreground}" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
-    <!-- StackPanel-host: логический скролл даёт неверный extent и лишний scrollbar -->
-    <Setter Property="ScrollViewer.CanContentScroll" Value="False" />
+    <!-- Виртуализация списка замечаний: при открытии BCF создаются и декодируются только видимые карточки -->
+    <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+    <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+    <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+    <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
     <Setter Property="MinWidth" Value="120" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Template">
@@ -80,8 +84,13 @@
             Background="{TemplateBinding Background}"
             BorderThickness="0"
             CornerRadius="0">
-            <ScrollViewer Margin="0" Focusable="false">
-              <StackPanel Margin="0" IsItemsHost="True" />
+            <ScrollViewer
+              Margin="0"
+              Focusable="false"
+              CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
+              HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+              VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+              <ItemsPresenter />
             </ScrollViewer>
           </Border>
         </ControlTemplate>

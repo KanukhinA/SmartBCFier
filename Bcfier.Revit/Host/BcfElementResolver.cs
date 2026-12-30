@@ -21,6 +21,7 @@ namespace Bcfier.Revit.Host
 
         private static string _cacheKey;
         private static Dictionary<string, int> _guidToIdIndex;
+        private static Dictionary<int, Dictionary<string, int>> _linkGuidToIdIndexes;
         private static HashSet<string> _guidMissCache;
         private static Dictionary<long, int> _nameTailIdIndex;
         private static HashSet<long> _nameTailMissCache;
@@ -39,6 +40,7 @@ namespace Bcfier.Revit.Host
 
             _cacheKey = key;
             _guidToIdIndex = null;
+            _linkGuidToIdIndexes = null;
             _guidMissCache = null;
             _nameTailIdIndex = null;
             _nameTailMissCache = null;
@@ -49,9 +51,12 @@ namespace Bcfier.Revit.Host
 
         /// <summary>
         /// Пакетно сопоставляет компоненты BCF с элементами модели.
-        /// Порядок: кэш → IfcGuid → AuthoringToolId → хвост имени.
+        /// Порядок: кэш → AuthoringToolId (O(1)) → при allowFullModelScan: IfcGuid и хвост имени.
         /// </summary>
-        public static Dictionary<Component, ElementId> ResolveBatch(Document doc, IEnumerable<Component> components)
+        public static Dictionary<Component, ElementId> ResolveBatch(
+            Document doc,
+            IEnumerable<Component> components,
+            bool allowFullModelScan = true)
         {
             var result = new Dictionary<Component, ElementId>();
             if (doc == null || components == null)
@@ -98,14 +103,14 @@ namespace Bcfier.Revit.Host
             if (unresolved.Count == 0)
                 return result;
 
-            // 0) IfcGuid в хосте (приоритетнее AuthoringToolId — иначе ложный хост с тем же Id).
+            // 0a) Прямая O(1)-проверка по уже известной паре (LinkedInstanceId, LinkedElementId).
             try
             {
-                ResolveRemainingByIfcGuid(doc, unresolved, result, linkInstanceId: 0);
+                ResolveByDirectLinkIds(doc, unresolved, result);
             }
             catch
             {
-                // GUID-скан не должен ронять пакетный resolve
+                // Прямой resolve по связи не должен ронять пакетный resolve
             }
 
             unresolved = unresolved.Where(c => !result.ContainsKey(c)).ToList();
@@ -115,24 +120,7 @@ namespace Bcfier.Revit.Host
                 return result;
             }
 
-            // 1) IfcGuid в загруженных связях.
-            try
-            {
-                ResolveRemainingByIfcGuidInLinks(doc, unresolved, result);
-            }
-            catch
-            {
-                // Поиск в связях не должен ронять resolve
-            }
-
-            unresolved = unresolved.Where(c => !result.ContainsKey(c)).ToList();
-            if (unresolved.Count == 0)
-            {
-                CacheMisses(uniqueComponents, result);
-                return result;
-            }
-
-            // 2) AuthoringToolId → GetElement в хосте (если есть IfcGuid — проверяем совпадение).
+            // 0b) O(1) AuthoringToolId → GetElement в хосте (при наличии IfcGuid сверяем совпадение).
             try
             {
                 ResolveRemainingByAuthoringToolId(doc, unresolved, result);
@@ -149,7 +137,7 @@ namespace Bcfier.Revit.Host
                 return result;
             }
 
-            // 3) AuthoringToolId в загруженных связях.
+            // 0c) O(1) AuthoringToolId в загруженных связях (при наличии IfcGuid сверяем совпадение).
             try
             {
                 ResolveRemainingByAuthoringToolIdInLinks(doc, unresolved, result);
@@ -166,7 +154,46 @@ namespace Bcfier.Revit.Host
                 return result;
             }
 
-            // 4) Хвост имени — только для остатка без GUID и без GetElement по Id.
+            // При автоматическом прогреве на открытии BCF ограничиваемся быстрыми O(1) проверками
+            // (без полного скана модели и RVT-связей); полный GUID-скан идёт при клике на элемент/вид.
+            if (!allowFullModelScan)
+                return result;
+
+            // 1) Полный скан IfcGuid в хосте — только для оставшихся без O(1)-совпадения.
+            try
+            {
+                ResolveRemainingByIfcGuid(doc, unresolved, result, linkInstanceId: 0);
+            }
+            catch
+            {
+                // GUID-скан не должен ронять пакетный resolve
+            }
+
+            unresolved = unresolved.Where(c => !result.ContainsKey(c)).ToList();
+            if (unresolved.Count == 0)
+            {
+                CacheMisses(uniqueComponents, result);
+                return result;
+            }
+
+            // 2) Полный скан IfcGuid в загруженных связях (с кэшированием по связи).
+            try
+            {
+                ResolveRemainingByIfcGuidInLinks(doc, unresolved, result);
+            }
+            catch
+            {
+                // Поиск в связях не должен ронять resolve
+            }
+
+            unresolved = unresolved.Where(c => !result.ContainsKey(c)).ToList();
+            if (unresolved.Count == 0)
+            {
+                CacheMisses(uniqueComponents, result);
+                return result;
+            }
+
+            // 3) Хвост имени — только для остатка без GUID и без GetElement по Id.
             try
             {
                 ResolveByNameTailBatch(doc, unresolved, result);
@@ -505,8 +532,56 @@ namespace Bcfier.Revit.Host
         }
 
         /// <summary>
-        /// Ищет IfcGuid во всех загруженных RevitLinkInstance.
-        /// Не использует общий miss-кэш хоста: GUID, не найденный в хосте, ещё может быть в связи.
+        /// Прямой O(1)-резолв по уже известной паре (LinkedInstanceId, LinkedElementId),
+        /// чтобы только что выбранный элемент связи не запускал полный GUID-скан модели.
+        /// </summary>
+        private static void ResolveByDirectLinkIds(
+            Document hostDoc,
+            IEnumerable<Component> components,
+            Dictionary<Component, ElementId> result)
+        {
+            if (hostDoc == null || result == null)
+                return;
+
+            foreach (Component component in components ?? Enumerable.Empty<Component>())
+            {
+                if (component == null || result.ContainsKey(component))
+                    continue;
+
+                if (component.LinkedInstanceId <= 0 || component.LinkedElementId <= 0)
+                    continue;
+
+                try
+                {
+                    if (!RevitIdHelper.TryFromLong(component.LinkedInstanceId, out ElementId linkId))
+                        continue;
+
+                    var link = hostDoc.GetElement(linkId) as RevitLinkInstance;
+                    Document linkDoc = link?.GetLinkDocument();
+                    if (linkDoc == null)
+                        continue;
+
+                    if (!TryGetElementByNumericId(linkDoc, component.LinkedElementId, out ElementId linkedEid))
+                        continue;
+
+                    string expectedGuid = NormalizeGuidKey(component.IfcGuid);
+                    if (!string.IsNullOrWhiteSpace(expectedGuid)
+                        && !ElementMatchesIfcGuid(linkDoc, linkedEid, expectedGuid))
+                    {
+                        continue;
+                    }
+
+                    AssignResolve(result, component, linkedEid, component.LinkedInstanceId);
+                }
+                catch
+                {
+                    // Некорректная ссылка не должна ронять пакетный resolve
+                }
+            }
+        }
+
+        /// <summary>
+        /// Ищет IfcGuid во всех загруженных RevitLinkInstance с кэшем по каждой связи.
         /// </summary>
         private static void ResolveRemainingByIfcGuidInLinks(
             Document hostDoc,
@@ -522,6 +597,9 @@ namespace Bcfier.Revit.Host
             if (pending.Count == 0)
                 return;
 
+            if (_linkGuidToIdIndexes == null)
+                _linkGuidToIdIndexes = new Dictionary<int, Dictionary<string, int>>();
+
             foreach (RevitLinkInstance link in EnumerateLoadedLinks(hostDoc))
             {
                 Document linkDoc = null;
@@ -530,13 +608,49 @@ namespace Bcfier.Revit.Host
                 if (linkDoc == null)
                     continue;
 
+                int linkInstanceId = link.Id.GetValue();
+
+                // Сначала проверяем уже кэшированный GUID-индекс этой связи.
+                if (_linkGuidToIdIndexes.TryGetValue(linkInstanceId, out var cachedLinkIndex))
+                {
+                    foreach (Component component in pending)
+                    {
+                        if (component == null || result.ContainsKey(component))
+                            continue;
+                        string guid = NormalizeGuidKey(component.IfcGuid);
+                        if (!string.IsNullOrWhiteSpace(guid)
+                            && cachedLinkIndex.TryGetValue(guid, out int knownId)
+                            && TryGetElementByNumericId(linkDoc, knownId, out ElementId knownEid))
+                        {
+                            AssignResolve(result, component, knownEid, linkInstanceId);
+                        }
+                    }
+
+                    pending = pending.Where(c => !result.ContainsKey(c)).ToList();
+                    if (pending.Count == 0)
+                        return;
+                }
+
                 // Хост уже мог пометить GUID как miss — для связей снимаем, иначе поиск не начнётся.
                 ClearGuidMisses(pending);
 
-                int linkInstanceId = link.Id.GetValue();
                 ResolveRemainingByIfcGuid(linkDoc, pending, result, linkInstanceId);
 
-                // Id из linkDoc не оставляем в общем индексе хоста (коллизии числовых Id).
+                // Переносим найденные GUID связи в её собственный кэш и убираем из общего индекса хоста.
+                if (!_linkGuidToIdIndexes.TryGetValue(linkInstanceId, out var linkIndex))
+                {
+                    linkIndex = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                    _linkGuidToIdIndexes[linkInstanceId] = linkIndex;
+                }
+                foreach (Component component in pending)
+                {
+                    if (component == null || !result.TryGetValue(component, out ElementId foundId) || foundId == null)
+                        continue;
+                    string guid = NormalizeGuidKey(component.IfcGuid);
+                    if (!string.IsNullOrWhiteSpace(guid))
+                        linkIndex[guid] = foundId.GetValue();
+                }
+
                 RemoveResolvedGuidsFromSharedIndex(pending, result);
 
                 pending = pending.Where(c => !result.ContainsKey(c)).ToList();

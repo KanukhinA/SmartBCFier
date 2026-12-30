@@ -67,6 +67,7 @@ namespace Bcfier.UserControls
       DataContextChanged += (_, __) =>
       {
         UpdateAddIssueButtonLabel();
+        SyncCustomFieldsUi();
         UpdateDetailsPromotion(IssueList.SelectedItem as Markup);
       };
     }
@@ -149,25 +150,45 @@ namespace Bcfier.UserControls
 
         double available = IssueListHost.ActualHeight;
         double maxListH = Math.Max(0, available - buttonH);
-        double contentH = MeasureIssueListContentHeight();
+        int itemCount = IssueList.Items.Count;
 
-        if (contentH <= maxListH + 0.5)
+        // Быстрая оценка без материализации виртуализированных карточек:
+        // фиксированная высота карточки = 84 px + Margin 4 px = 88 px.
+        const double cardTotalHeight = 88.0;
+        if (itemCount * cardTotalHeight > maxListH + 0.5)
         {
-          // Auto: список по реальной высоте карточек, без фиксированного пикселя и без скролла
-          IssueListContentRow.Height = GridLength.Auto;
-          IssueListFillerRow.Height = new GridLength(1, GridUnitType.Star);
-          ScrollViewer.SetVerticalScrollBarVisibility(IssueList, ScrollBarVisibility.Disabled);
+          ApplyIssueListScrollLayout(scrollable: true);
+          return;
         }
-        else
-        {
-          IssueListContentRow.Height = new GridLength(1, GridUnitType.Star);
-          IssueListFillerRow.Height = new GridLength(0);
-          ScrollViewer.SetVerticalScrollBarVisibility(IssueList, ScrollBarVisibility.Auto);
-        }
+
+        double contentH = MeasureIssueListContentHeight();
+        ApplyIssueListScrollLayout(scrollable: contentH > maxListH + 0.5);
       }
       finally
       {
         _updatingIssueListLayout = false;
+      }
+    }
+
+    private void ApplyIssueListScrollLayout(bool scrollable)
+    {
+      if (scrollable)
+      {
+        if (!IssueListContentRow.Height.IsStar || IssueListContentRow.Height.Value != 1)
+          IssueListContentRow.Height = new GridLength(1, GridUnitType.Star);
+        if (!IssueListFillerRow.Height.IsAbsolute || IssueListFillerRow.Height.Value != 0)
+          IssueListFillerRow.Height = new GridLength(0);
+        if (ScrollViewer.GetVerticalScrollBarVisibility(IssueList) != ScrollBarVisibility.Auto)
+          ScrollViewer.SetVerticalScrollBarVisibility(IssueList, ScrollBarVisibility.Auto);
+      }
+      else
+      {
+        if (!IssueListContentRow.Height.IsAuto)
+          IssueListContentRow.Height = GridLength.Auto;
+        if (!IssueListFillerRow.Height.IsStar || IssueListFillerRow.Height.Value != 1)
+          IssueListFillerRow.Height = new GridLength(1, GridUnitType.Star);
+        if (ScrollViewer.GetVerticalScrollBarVisibility(IssueList) != ScrollBarVisibility.Disabled)
+          ScrollViewer.SetVerticalScrollBarVisibility(IssueList, ScrollBarVisibility.Disabled);
       }
     }
 
@@ -221,6 +242,7 @@ namespace Bcfier.UserControls
 
     private void IssueList_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+      IssueDetailsScroll?.ScrollToTop();
       var issue = IssueList.SelectedItem as Markup;
       if (issue?.Topic == null)
       {
@@ -429,6 +451,7 @@ namespace Bcfier.UserControls
       {
         bcf.HasBeenSaved = false;
         CustomFieldsXmlStoreQuickSave(bcf);
+        RefreshCustomFieldPickList(bcf);
       }
     }
 
@@ -542,6 +565,7 @@ namespace Bcfier.UserControls
 
     private void BcfReportPanel_OnLoaded(object sender, RoutedEventArgs e)
     {
+      SyncCustomFieldsUi();
       ScheduleIssueListAddLayout();
     }
 

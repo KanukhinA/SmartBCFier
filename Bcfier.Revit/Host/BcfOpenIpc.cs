@@ -7,19 +7,25 @@ using System.IO.Pipes;
 using System.Text;
 using System.Threading;
 using Autodesk.Revit.UI;
+using Bcfier.Data;
 
 namespace Bcfier.Revit.Host
 {
   /// <summary>
-  /// Локальный named pipe для открытия .bcf / .bcfzip из Explorer (SmartBcfier.Open.exe)
-  /// без глобального WH_MOUSE_LL. Имя: SmartBcfier.Revit.{pid}.
+  /// Локальный named pipe Smart BCFier (<c>SmartBcfier.Revit.{pid}</c>):
+  /// 1) Устаревшая текстовая команда <c>OPEN\n&lt;path&gt;</c> из Explorer (SmartBcfier.Open.exe).
+  /// 2) Публичный однострочный JSON-протокол автоматизации (<c>ping</c>, <c>open_bcf</c>,
+  ///    <c>reload_bcf</c>, <c>capture_viewpoint</c>, <c>open_viewpoint</c>).
   /// </summary>
   public static class BcfOpenIpc
   {
     public const string PipeNamePrefix = "SmartBcfier.Revit.";
     public const string OpenCommand = "OPEN";
 
+    private const int RequestTimeoutMs = 30000;
+
     private static readonly ConcurrentQueue<string> PendingPaths = new ConcurrentQueue<string>();
+    private static readonly ConcurrentQueue<PendingJsonCall> PendingJsonCalls = new ConcurrentQueue<PendingJsonCall>();
     private static readonly object Gate = new object();
 
     private static ExternalEvent _externalEvent;
@@ -27,13 +33,20 @@ namespace Bcfier.Revit.Host
     private static Thread _listenerThread;
     private static string _pipeName;
 
+    private sealed class PendingJsonCall
+    {
+      public BcfAutomationRequest Request { get; set; }
+      public BcfAutomationResponse Response { get; set; }
+      public ManualResetEventSlim Done { get; } = new ManualResetEventSlim(false);
+    }
+
     /// <summary>Создаёт ExternalEvent и фоновый accept-loop. Вызывать из OnStartup.</summary>
     public static void Start()
     {
       lock (Gate)
       {
         if (_externalEvent == null)
-          _externalEvent = ExternalEvent.Create(new OpenHandler());
+          _externalEvent = ExternalEvent.Create(new IpcHandler());
 
         if (_listenerThread != null && _listenerThread.IsAlive)
           return;
@@ -95,6 +108,12 @@ namespace Bcfier.Revit.Host
         {
         }
 
+        while (PendingJsonCalls.TryDequeue(out PendingJsonCall pending))
+        {
+          pending.Response = BcfAutomationResponse.Fail(pending.Request?.Id, "SHUTDOWN", "Revit is shutting down.");
+          pending.Done.Set();
+        }
+
         Log("Stop done");
       }
     }
@@ -136,15 +155,15 @@ namespace Bcfier.Revit.Host
 #if NET
       return new NamedPipeServerStream(
         _pipeName,
-        PipeDirection.In,
-        1,
+        PipeDirection.InOut,
+        4,
         PipeTransmissionMode.Byte,
         PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 #else
       return new NamedPipeServerStream(
         _pipeName,
-        PipeDirection.In,
-        1,
+        PipeDirection.InOut,
+        4,
         PipeTransmissionMode.Byte,
         PipeOptions.Asynchronous);
 #endif
@@ -152,12 +171,21 @@ namespace Bcfier.Revit.Host
 
     private static void HandleClient(NamedPipeServerStream server)
     {
-      using (var reader = new StreamReader(server, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, 1024, leaveOpen: true))
+      using (var reader = new StreamReader(server, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, 4096, leaveOpen: true))
       {
-        string command = reader.ReadLine();
-        if (!string.Equals(command, OpenCommand, StringComparison.OrdinalIgnoreCase))
+        string firstLine = reader.ReadLine();
+        if (string.IsNullOrWhiteSpace(firstLine))
+          return;
+
+        if (BcfAutomationProtocol.IsJsonCommand(firstLine))
         {
-          Log("Ignore command: " + (command ?? "(null)"));
+          HandleJsonClient(server, firstLine);
+          return;
+        }
+
+        if (!string.Equals(firstLine, OpenCommand, StringComparison.OrdinalIgnoreCase))
+        {
+          Log("Ignore command: " + firstLine);
           return;
         }
 
@@ -181,6 +209,60 @@ namespace Bcfier.Revit.Host
 
         EnqueueAndRaise(paths);
       }
+    }
+
+    private static void HandleJsonClient(NamedPipeServerStream server, string jsonLine)
+    {
+      BcfAutomationResponse response;
+      if (!BcfAutomationProtocol.TryParseRequest(jsonLine, out BcfAutomationRequest request, out string parseError))
+      {
+        response = BcfAutomationResponse.Fail(null, "INVALID_JSON", parseError);
+      }
+      else
+      {
+        Log("JSON cmd=" + request.Cmd + " id=" + (request.Id ?? "-"));
+        response = DispatchJsonToRevit(request);
+      }
+
+      try
+      {
+        string payload = BcfAutomationProtocol.SerializeResponse(response);
+        using (var writer = new StreamWriter(server, new UTF8Encoding(false), 4096, leaveOpen: true))
+        {
+          writer.WriteLine(payload);
+          writer.Flush();
+        }
+        server.WaitForPipeDrain();
+      }
+      catch (Exception ex)
+      {
+        Log("JSON write failed: " + ex.Message);
+      }
+    }
+
+    private static BcfAutomationResponse DispatchJsonToRevit(BcfAutomationRequest request)
+    {
+      if (_externalEvent == null)
+        return BcfAutomationResponse.Fail(request.Id, "NOT_READY", "Smart BCFier ExternalEvent is not initialized.");
+
+      var call = new PendingJsonCall { Request = request };
+      PendingJsonCalls.Enqueue(call);
+
+      try
+      {
+        ExternalEventRequest reqStatus = _externalEvent.Raise();
+        if (reqStatus != ExternalEventRequest.Accepted && reqStatus != ExternalEventRequest.Pending)
+          return BcfAutomationResponse.Fail(request.Id, "REVIT_BUSY", "Revit rejected ExternalEvent: " + reqStatus);
+      }
+      catch (Exception ex)
+      {
+        return BcfAutomationResponse.Fail(request.Id, "RAISE_FAILED", ex.Message);
+      }
+
+      if (!call.Done.Wait(RequestTimeoutMs))
+        return BcfAutomationResponse.Fail(request.Id, "TIMEOUT", "Timed out waiting for Revit API execution (Revit may have a modal dialog open).");
+
+      return call.Response ?? BcfAutomationResponse.Fail(request.Id, "INTERNAL_ERROR", "No response produced.");
     }
 
     private static void EnqueueAndRaise(IEnumerable<string> paths)
@@ -225,7 +307,7 @@ namespace Bcfier.Revit.Host
       return paths;
     }
 
-    private static bool IsBcfPath(string path)
+    internal static bool IsBcfPath(string path)
     {
       if (string.IsNullOrWhiteSpace(path))
         return false;
@@ -252,7 +334,7 @@ namespace Bcfier.Revit.Host
       }
     }
 
-    private sealed class OpenHandler : IExternalEventHandler
+    private sealed class IpcHandler : IExternalEventHandler
     {
       public void Execute(UIApplication app)
       {
@@ -263,22 +345,44 @@ namespace Bcfier.Revit.Host
 
           BcfierRevitHost.EnsurePrivateAssemblyResolve();
 
+          // 1) Legacy OPEN paths from SmartBcfier.Open.exe
           List<string> paths = TakePending();
-          Log("OpenHandler Execute paths=" + paths.Count);
-          if (paths.Count == 0)
-            return;
+          if (paths.Count > 0)
+          {
+            Log("IpcHandler Execute OPEN paths=" + paths.Count);
+            IntPtr owner = app.MainWindowHandle;
+            BcfierRevitHost.OpenPanelAndLoadFiles(app, owner, paths);
+          }
 
-          IntPtr owner = app.MainWindowHandle;
-          BcfierRevitHost.OpenPanelAndLoadFiles(app, owner, paths);
+          // 2) Public JSON automation calls
+          while (PendingJsonCalls.TryDequeue(out PendingJsonCall call))
+          {
+            try
+            {
+              call.Response = BcfAutomationHandler.Execute(app, call.Request, _pipeName);
+            }
+            catch (Exception ex)
+            {
+              call.Response = BcfAutomationResponse.Fail(call.Request?.Id, "EXECUTION_ERROR", ex.Message);
+            }
+            finally
+            {
+              call.Done.Set();
+            }
+          }
         }
         catch (Exception ex)
         {
-          Log("OpenHandler exception: " + ex);
-          BcfierRevitHost.ShowRevitError("BCF", ex.Message);
+          Log("IpcHandler exception: " + ex);
+          while (PendingJsonCalls.TryDequeue(out PendingJsonCall call))
+          {
+            call.Response = BcfAutomationResponse.Fail(call.Request?.Id, "EXECUTION_ERROR", ex.Message);
+            call.Done.Set();
+          }
         }
       }
 
-      public string GetName() => "BcfOpenIpc.OpenHandler";
+      public string GetName() => "BcfOpenIpc.IpcHandler";
     }
   }
 }

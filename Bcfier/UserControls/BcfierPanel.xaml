@@ -55,6 +55,9 @@
     <CommandBinding Command="data:Commands.OpenDocument" Executed="OnOpenDocument" />
     <CommandBinding Command="data:Commands.DeleteDocument" Executed="OnDeleteDocument" />
     <CommandBinding Command="data:Commands.DeleteViews" Executed="OnDeleteView" />
+    <CommandBinding Command="data:Commands.CopyViewpoint" CanExecute="CanExecuteCopyOrCutViewpoint" Executed="OnCopyViewpoint" />
+    <CommandBinding Command="data:Commands.CutViewpoint" CanExecute="CanExecuteCopyOrCutViewpoint" Executed="OnCutViewpoint" />
+    <CommandBinding Command="data:Commands.PasteViewpoint" CanExecute="CanExecutePasteViewpoint" Executed="OnPasteViewpoint" />
     <!--<CommandBinding Command="data:Commands.OpenView" Executed="OnOpenView" />-->
     <CommandBinding Command="data:Commands.OpenSnapshot" Executed="OnOpenSnapshot" />
     <CommandBinding Command="data:Commands.OpenComponents" Executed="OnOpenComponents" />
@@ -80,9 +83,9 @@
       Opacity=".70"
       Visibility="Collapsed" />
     <!--  MENU        ******************************************************************************************************************************  -->
-    <!-- Главное меню: компактный SpMainMenuToolBar -->
+    <!-- Главное меню + баннер внешних изменений локального файла -->
+    <StackPanel Grid.Row="0">
     <Border
-      Grid.Row="0"
       Style="{StaticResource SpMainMenuToolBar}">
     <DockPanel Background="Transparent" LastChildFill="True">
       <!-- Сначала Right: иначе LastChildFill оставляет логотип рядом с кнопками -->
@@ -239,6 +242,43 @@
         ToolTip="{x:Static loc:Loc.Help}" />
     </DockPanel>
     </Border>
+    <!-- Баннер уведомления о внешних изменениях открытого локального .bcf -->
+    <Border
+      x:Name="ExternalChangeBanner"
+      Margin="8,0,8,4"
+      Padding="10,6"
+      Background="#FFFDF4E3"
+      BorderBrush="#FFE3B341"
+      BorderThickness="1"
+      CornerRadius="6"
+      Visibility="Collapsed">
+      <DockPanel LastChildFill="True">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button
+            Margin="8,0,6,0"
+            Padding="10,3"
+            FontSize="12"
+            Style="{StaticResource SpAccentButton}"
+            Content="Подтянуть изменения"
+            Click="PullExternalChanges_Click" />
+          <Button
+            Padding="8,3"
+            FontSize="12"
+            Style="{StaticResource SpSecondaryButton}"
+            Content="Скрыть"
+            Click="DismissExternalChangeBanner_Click" />
+        </StackPanel>
+        <TextBlock
+          x:Name="ExternalChangeBannerText"
+          VerticalAlignment="Center"
+          FontSize="12"
+          FontWeight="SemiBold"
+          Foreground="{StaticResource SpBrush.Foreground}"
+          TextWrapping="Wrap"
+          Text="Файл обновлён на диске другим пользователем." />
+      </DockPanel>
+    </Border>
+    </StackPanel>
     <TabControl
       Name="BcfTabControl"
       Grid.Row="1"
@@ -317,6 +357,7 @@
               FontSize="12"
               Padding="0"
               Style="{StaticResource SpFlatTextBox}"
+              ContextMenu="{StaticResource BcfTabContextMenu}"
               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"
               CaretBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"
               Text="{Binding Filename, Mode=OneWay}"

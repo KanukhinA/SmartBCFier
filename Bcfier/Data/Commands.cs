@@ -27,6 +27,9 @@ namespace Bcfier.Data
     public static readonly RoutedCommand AttachImage = new RoutedCommand("AttachImage", typeof(Button));
     public static readonly RoutedCommand EditView = new RoutedCommand("EditView", typeof(Button));
     public static readonly RoutedCommand DeleteViews = new RoutedCommand("DeleteViews", typeof(Button));
+    public static readonly RoutedCommand CopyViewpoint = new RoutedCommand("CopyViewpoint", typeof(Button));
+    public static readonly RoutedCommand CutViewpoint = new RoutedCommand("CutViewpoint", typeof(Button));
+    public static readonly RoutedCommand PasteViewpoint = new RoutedCommand("PasteViewpoint", typeof(Button));
     public static readonly RoutedCommand OpenView = new RoutedCommand("OpenView", typeof(Button));
     public static readonly RoutedCommand OpenViewIsolated = new RoutedCommand("OpenViewIsolated", typeof(Button));
     public static readonly RoutedCommand OpenAssociatedView = new RoutedCommand("OpenAssociatedView", typeof(Button));

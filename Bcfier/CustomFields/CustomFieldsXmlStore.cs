@@ -45,7 +45,8 @@ namespace Bcfier.CustomFields
         string name = Path.GetFileName(path);
         if (string.Equals(name, BcfDocumentsStore.DocumentsXmlFileName, StringComparison.OrdinalIgnoreCase)
             || string.Equals(name, TagColorsXmlStore.FileName, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(name, ReportTableXmlStore.FileName, StringComparison.OrdinalIgnoreCase))
+            || string.Equals(name, ReportTableXmlStore.FileName, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, IssueOrderXmlStore.FileName, StringComparison.OrdinalIgnoreCase))
           continue;
 
         // Только XML-содержимое (канон guid-файл без расширения тоже может быть XML)

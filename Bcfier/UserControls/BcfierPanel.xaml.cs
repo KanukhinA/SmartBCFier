@@ -43,6 +43,9 @@ namespace Bcfier.UserControls
     private bool _isAutoSyncing;
     private DispatcherTimer _autoSaveTimer;
     private bool _isAutoSaving;
+    private DispatcherTimer _externalFileCheckTimer;
+    private bool _isCheckingExternalFile;
+    private bool _externalBannerDismissed;
     private const int AutoSaveIntervalSeconds = 5;
     private const string AutoSaveByDefaultSettingKey = "autoSaveByDefault";
     private bool _isTableMode;
@@ -178,14 +181,25 @@ namespace Bcfier.UserControls
       };
       SettingsBtn.Click += delegate
       {
-        var s = new Settings();
+        var s = new Settings(useLoadedDocumentLists: _bcf.BcfFiles.Count > 0);
         s.ShowDialog();
         //update bcfs with new statuses and types
         if (s.DialogResult.HasValue && s.DialogResult.Value)
         {
           _bcf.UpdateDropdowns(reloadFromSettings: true);
           foreach (BcfFile bcf in _bcf.BcfFiles)
-            bcf?.RefreshReportMetadata();
+          {
+            if (bcf == null)
+              continue;
+            if (s.IssueSortModeChanged)
+            {
+              IssueOrderXmlStore.ApplySortInPlace(bcf, s.SelectedIssueSortMode);
+              bcf.HasBeenSaved = false;
+            }
+            bcf.RefreshReportMetadata();
+          }
+          if (s.IssueSortModeChanged && _isTableMode)
+            TablePanel.RefreshRows();
           ApplyAutoSyncIntervalFromSettings();
           ApplyAutoSaveDefaultFromSettings();
           UpdateServerSyncUi();
@@ -202,8 +216,8 @@ namespace Bcfier.UserControls
         UpdateServerSyncUi();
         UpdateAutoSyncTimerState();
         UpdateAutoSaveTimerState();
-        if (_isTableMode)
-          TablePanel.RefreshRows();
+        _externalBannerDismissed = false;
+        UpdateExternalChangeBanner();
       };
       _bcf.BcfFiles.CollectionChanged += delegate
       {
@@ -211,6 +225,7 @@ namespace Bcfier.UserControls
         UpdateServerSyncUi();
         UpdateAutoSyncTimerState();
         UpdateAutoSaveTimerState();
+        UpdateExternalChangeBanner();
         if (_isTableMode)
           TablePanel.RefreshRows();
         UpdateEmptyHintVisibility();
@@ -220,6 +235,7 @@ namespace Bcfier.UserControls
                          System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
       ApplyAutoSyncIntervalFromSettings();
       ApplyAutoSaveDefaultFromSettings();
+      EnsureExternalFileCheckTimer();
       UpdateServerSyncUi();
       TablePanel.AttachContainer(_bcf);
       SetTableMode(ReportTableSettings.IsTableMode(), persist: false);
@@ -718,6 +734,115 @@ namespace Bcfier.UserControls
         ExceptionUi.Show(ex1);
       }
     }
+
+    private void CanExecuteCopyOrCutViewpoint(object sender, CanExecuteRoutedEventArgs e)
+    {
+      ResolveViewpointCommandParameter(e.Parameter, out ViewPoint view, out Markup issue);
+      e.CanExecute = SelectedBcf() != null && view != null && issue != null;
+    }
+
+    private void OnCopyViewpoint(object sender, ExecutedRoutedEventArgs e)
+    {
+      try
+      {
+        if (SelectedBcf() == null)
+          return;
+        ResolveViewpointCommandParameter(e.Parameter, out ViewPoint view, out Markup issue);
+        if (view == null || issue == null)
+          return;
+
+        BcfViewpointClipboard.Copy(issue, view);
+      }
+      catch (Exception ex)
+      {
+        ExceptionUi.Show(ex);
+      }
+    }
+
+    private void OnCutViewpoint(object sender, ExecutedRoutedEventArgs e)
+    {
+      try
+      {
+        BcfFile bcf = SelectedBcf();
+        if (bcf == null)
+          return;
+        ResolveViewpointCommandParameter(e.Parameter, out ViewPoint view, out Markup issue);
+        if (view == null || issue == null)
+          return;
+
+        if (!BcfViewpointClipboard.Copy(issue, view))
+          return;
+
+        bcf.RemoveView(view, issue, delComm: true);
+        if (_isTableMode)
+          TablePanel.RefreshRows();
+      }
+      catch (Exception ex)
+      {
+        ExceptionUi.Show(ex);
+      }
+    }
+
+    private void CanExecutePasteViewpoint(object sender, CanExecuteRoutedEventArgs e)
+    {
+      BcfFile bcf = SelectedBcf();
+      Markup issue = (e.Parameter as Markup) ?? bcf?.SelectedIssue;
+      e.CanExecute = bcf != null && issue != null && BcfViewpointClipboard.HasViewpoint();
+    }
+
+    private void OnPasteViewpoint(object sender, ExecutedRoutedEventArgs e)
+    {
+      try
+      {
+        BcfFile bcf = SelectedBcf();
+        if (bcf == null)
+          return;
+        Markup issue = (e.Parameter as Markup) ?? bcf.SelectedIssue;
+        if (issue == null)
+          return;
+
+        if (!BcfViewpointClipboard.TryPasteInto(bcf, issue, out _))
+          return;
+
+        if (_isTableMode)
+          TablePanel.RefreshRows();
+
+        ScheduleRefreshComponentLinks();
+      }
+      catch (Exception ex)
+      {
+        ExceptionUi.Show(ex);
+      }
+    }
+
+    private void ResolveViewpointCommandParameter(object parameter, out ViewPoint view, out Markup issue)
+    {
+      view = null;
+      issue = null;
+      BcfFile bcf = SelectedBcf();
+
+      if (parameter is object[] arr && arr.Length > 0)
+      {
+        view = arr[0] as ViewPoint;
+        if (arr.Length > 1)
+          issue = arr[1] as Markup;
+      }
+      else if (parameter is ViewPoint vp)
+      {
+        view = vp;
+      }
+      else if (parameter is ViewComment vc)
+      {
+        view = vc.Viewpoint;
+      }
+
+      if (issue == null && view != null && bcf?.Issues != null)
+      {
+        ViewPoint targetView = view;
+        issue = bcf.Issues.FirstOrDefault(i => i?.Viewpoints != null && i.Viewpoints.Contains(targetView))
+          ?? bcf.SelectedIssue;
+      }
+    }
     private void OnAddIssue(object sender, ExecutedRoutedEventArgs e)
     {
       try
@@ -760,18 +885,14 @@ namespace Bcfier.UserControls
           return;
         }
 
-        var dialog = new Microsoft.Win32.OpenFileDialog
+        var dialog = new AttachImageWindow
         {
-          Filter = Loc.Get("OpenImageFilter"),
-          DefaultExt = ".png",
-          CheckFileExists = true,
-          CheckPathExists = true,
-          RestoreDirectory = true
+          Owner = Window.GetWindow(this)
         };
-        if (dialog.ShowDialog() != true)
+        if (dialog.ShowDialog() != true || dialog.ResultImage == null)
           return;
 
-        BcfImageAttachment.AttachFromFile(bcf, issue, dialog.FileName);
+        BcfImageAttachment.AttachFromImageSource(bcf, issue, dialog.ResultImage);
         RefreshTableIfVisible();
       }
       catch (Exception ex)
@@ -1973,6 +2094,189 @@ namespace Bcfier.UserControls
     {
       OpenBcfFiles(new[] { path });
     }
+
+    /// <summary>
+    /// Возвращает снимок открытых в панели отчётов BCF для локального IPC API.
+    /// </summary>
+    public List<BcfAutomationOpenFileInfo> GetOpenFilesSnapshot()
+    {
+      if (!Dispatcher.CheckAccess())
+        return Dispatcher.Invoke(GetOpenFilesSnapshot);
+
+      var list = new List<BcfAutomationOpenFileInfo>();
+      if (_bcf?.BcfFiles == null)
+        return list;
+
+      foreach (BcfFile file in _bcf.BcfFiles)
+      {
+        if (file == null)
+          continue;
+
+        list.Add(new BcfAutomationOpenFileInfo
+        {
+          Path = file.Fullname,
+          Filename = file.Filename,
+          Dirty = !file.HasBeenSaved,
+          IssueCount = file.Issues?.Count ?? 0
+        });
+      }
+
+      return list;
+    }
+
+    /// <summary>
+    /// Перечитывает уже открытый в панели BCF-файл с диска (для синхронизации после внешней записи).
+    /// </summary>
+    public bool TryReloadBcfFile(
+      string path,
+      bool force,
+      out bool wasOpen,
+      out string errorCode,
+      out string errorMessage)
+    {
+      if (!Dispatcher.CheckAccess())
+      {
+        bool localWasOpen = false;
+        string localCode = null;
+        string localError = null;
+        bool ok = Dispatcher.Invoke(() =>
+          TryReloadBcfFile(path, force, out localWasOpen, out localCode, out localError));
+        wasOpen = localWasOpen;
+        errorCode = localCode;
+        errorMessage = localError;
+        return ok;
+      }
+
+      wasOpen = false;
+      errorCode = null;
+      errorMessage = null;
+
+      if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+      {
+        errorCode = "FILE_NOT_FOUND";
+        errorMessage = "BCF file not found: " + (path ?? string.Empty);
+        return false;
+      }
+
+      string normalizedTarget = Path.GetFullPath(path);
+      int existingIndex = -1;
+      BcfFile existingFile = null;
+      for (int i = 0; i < _bcf.BcfFiles.Count; i++)
+      {
+        BcfFile candidate = _bcf.BcfFiles[i];
+        if (string.IsNullOrWhiteSpace(candidate?.Fullname))
+          continue;
+        try
+        {
+          if (string.Equals(Path.GetFullPath(candidate.Fullname), normalizedTarget, StringComparison.OrdinalIgnoreCase))
+          {
+            existingIndex = i;
+            existingFile = candidate;
+            break;
+          }
+        }
+        catch
+        {
+        }
+      }
+
+      if (existingFile == null)
+        return true;
+
+      wasOpen = true;
+      if (!existingFile.HasBeenSaved && !force)
+      {
+        errorCode = "DIRTY_UNSAVED";
+        errorMessage = "Report has unsaved changes in Smart BCFier UI. Pass force=true to discard and reload.";
+        return false;
+      }
+
+      try
+      {
+        bool preserveCustomFieldsVisible = existingFile.CustomFieldsVisible;
+        int prevSelectedIndex = _bcf.SelectedReportIndex;
+        string oldTempPath = existingFile.TempPath;
+
+        BcfFile reloaded = BcfReader.Open(normalizedTarget);
+        if (reloaded == null)
+        {
+          errorCode = "READ_FAILED";
+          errorMessage = "Failed to read BCF file: " + normalizedTarget;
+          return false;
+        }
+
+        reloaded.CustomFieldsVisible = preserveCustomFieldsVisible && reloaded.HasCustomFields;
+        _bcf.BcfFiles[existingIndex] = reloaded;
+        _bcf.SelectedReportIndex = prevSelectedIndex >= 0 && prevSelectedIndex < _bcf.BcfFiles.Count
+          ? prevSelectedIndex
+          : existingIndex;
+        _bcf.UpdateDropdowns();
+        TablePanel?.RefreshRows();
+
+        if (!string.IsNullOrWhiteSpace(oldTempPath)
+            && !string.Equals(oldTempPath, reloaded.TempPath, StringComparison.OrdinalIgnoreCase))
+        {
+          Utils.DeleteDirectory(oldTempPath);
+        }
+
+        return true;
+      }
+      catch (Exception ex)
+      {
+        errorCode = "READ_FAILED";
+        errorMessage = ex.InnerException?.Message ?? ex.Message;
+        return false;
+      }
+    }
+
+    /// <summary>
+    /// Ищет загруженный VisualizationInfo по пути к открытому отчёту, topicGuid и viewpointGuid.
+    /// </summary>
+    public VisualizationInfo TryFindOpenViewpoint(string bcfPath, string topicGuid, string viewpointGuid)
+    {
+      if (!Dispatcher.CheckAccess())
+        return Dispatcher.Invoke(() => TryFindOpenViewpoint(bcfPath, topicGuid, viewpointGuid));
+
+      if (_bcf?.BcfFiles == null || _bcf.BcfFiles.Count == 0)
+        return null;
+
+      IEnumerable<BcfFile> candidates = _bcf.BcfFiles;
+      if (!string.IsNullOrWhiteSpace(bcfPath))
+      {
+        string normalized = Path.GetFullPath(bcfPath);
+        candidates = _bcf.BcfFiles.Where(f =>
+          !string.IsNullOrWhiteSpace(f?.Fullname)
+          && string.Equals(Path.GetFullPath(f.Fullname), normalized, StringComparison.OrdinalIgnoreCase));
+      }
+
+      foreach (BcfFile file in candidates)
+      {
+        if (file?.Issues == null)
+          continue;
+
+        foreach (Markup issue in file.Issues)
+        {
+          if (!string.IsNullOrWhiteSpace(topicGuid)
+              && !string.Equals(issue?.Topic?.Guid, topicGuid, StringComparison.OrdinalIgnoreCase))
+            continue;
+
+          if (issue?.Viewpoints == null)
+            continue;
+
+          foreach (ViewPoint vp in issue.Viewpoints)
+          {
+            if (vp?.VisInfo == null)
+              continue;
+
+            if (string.IsNullOrWhiteSpace(viewpointGuid)
+                || string.Equals(vp.Guid, viewpointGuid, StringComparison.OrdinalIgnoreCase))
+              return vp.VisInfo;
+          }
+        }
+      }
+
+      return null;
+    }
     //prompt to save bcf
     //delete temp folders
     public bool onClosing(CancelEventArgs e)
@@ -2534,6 +2838,7 @@ namespace Bcfier.UserControls
         try
         {
           _bcf.TryAutoSaveToDisk(bcf);
+          UpdateExternalChangeBanner();
         }
         catch
         {
@@ -2545,6 +2850,109 @@ namespace Bcfier.UserControls
         }
       };
       UpdateAutoSaveTimerState();
+    }
+
+    private void EnsureExternalFileCheckTimer()
+    {
+      if (_externalFileCheckTimer != null)
+        return;
+
+      _externalFileCheckTimer = new DispatcherTimer
+      {
+        Interval = TimeSpan.FromSeconds(15)
+      };
+      _externalFileCheckTimer.Tick += async (s, e) =>
+      {
+        if (_isCheckingExternalFile || _isAutoSaving)
+          return;
+
+        BcfFile bcf = SelectedBcf();
+        if (bcf == null || bcf.IsFromServer || string.IsNullOrWhiteSpace(bcf.Fullname) || bcf.DiskStamp == null)
+          return;
+
+        string path = bcf.Fullname;
+        BcfFileDiskStamp stamp = bcf.DiskStamp;
+        _isCheckingExternalFile = true;
+        try
+        {
+          var check = await Task.Run(() =>
+          {
+            bool changed = BcfFileDiskStamp.HasChangedOnDisk(path, stamp, out DateTime? writeUtc);
+            return (changed, writeUtc);
+          }).ConfigureAwait(true);
+
+          if (check.changed && ReferenceEquals(SelectedBcf(), bcf))
+          {
+            bool wasChanged = bcf.HasExternalDiskChanges;
+            bcf.ExternalDiskChangeUtc = check.writeUtc;
+            bcf.HasExternalDiskChanges = true;
+            if (!wasChanged)
+              _externalBannerDismissed = false;
+            UpdateExternalChangeBanner();
+          }
+        }
+        catch
+        {
+          // фоновая проверка не критична
+        }
+        finally
+        {
+          _isCheckingExternalFile = false;
+        }
+      };
+      _externalFileCheckTimer.Start();
+    }
+
+    private void UpdateExternalChangeBanner()
+    {
+      if (ExternalChangeBanner == null)
+        return;
+
+      BcfFile bcf = SelectedBcf();
+      bool show = bcf != null
+        && !bcf.IsFromServer
+        && bcf.HasExternalDiskChanges
+        && !_externalBannerDismissed;
+
+      if (!show)
+      {
+        ExternalChangeBanner.Visibility = Visibility.Collapsed;
+        return;
+      }
+
+      string timePart = bcf.ExternalDiskChangeUtc.HasValue
+        ? " (" + bcf.ExternalDiskChangeUtc.Value.ToLocalTime().ToString("HH:mm") + ")"
+        : string.Empty;
+      if (ExternalChangeBannerText != null)
+      {
+        ExternalChangeBannerText.Text =
+          "Файл «" + (bcf.Filename ?? "BCF") + "» изменён на диске" + timePart
+          + ". Нажмите «Подтянуть изменения», чтобы безопасно объединить правки.";
+      }
+
+      ExternalChangeBanner.Visibility = Visibility.Visible;
+    }
+
+    private void PullExternalChanges_Click(object sender, RoutedEventArgs e)
+    {
+      BcfFile bcf = SelectedBcf();
+      if (bcf == null)
+        return;
+
+      if (_bcf.TryPullExternalChanges(bcf, Window.GetWindow(this), out BcfMergeResult merged))
+      {
+        _externalBannerDismissed = false;
+        UpdateExternalChangeBanner();
+        if (_isTableMode)
+          TablePanel.RefreshRows();
+        ScheduleRefreshComponentLinks();
+      }
+    }
+
+    private void DismissExternalChangeBanner_Click(object sender, RoutedEventArgs e)
+    {
+      _externalBannerDismissed = true;
+      UpdateExternalChangeBanner();
     }
 
     private void UpdateAutoSaveTimerState()

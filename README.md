@@ -18,7 +18,7 @@ In the UI the product appears as **BCF Issues** / **Замечания BCF**.
 | **Windows Viewer** | Edit BCF without Revit |
 | **BCF** | Read 1.0–3.0 · write 2.1 or 3.0 |
 | **Languages** | English, Russian |
-| **Version** | 1.2.0 |
+| **Version** | 1.3.0 |
 
 ---
 
@@ -86,6 +86,7 @@ Typical Revit flow and settings path (`%LocalAppData%\BCFier\settings.config`): 
 | [User guide](docs/user-guide.md) · [RU](docs/user-guide.ru.md) | Table mode, custom fields, export, Quick BCF |
 | [BCF extensions](docs/bcf-extensions.md) · [RU](docs/bcf-extensions.ru.md) | Extra files we write: `.sheetcam.xml`, `Documents/custom-fields.xml` |
 | [BCF Server API](docs/BCF_SERVER_API.md) · [RU](docs/BCF_SERVER_API.ru.md) | Backend integration contract |
+| [Local Automation API (IPC)](docs/automation-api.md) · [RU](docs/automation-api.ru.md) | Named Pipe JSON protocol for MCP servers and scripts |
 | [Build from source](docs/build.md) | Solution, configs, packaging |
 
 ---

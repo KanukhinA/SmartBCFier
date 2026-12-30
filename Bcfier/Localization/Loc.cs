@@ -121,6 +121,13 @@ namespace Bcfier.Localization
         public static string SaveAs => Get("SaveAs");
         public static string SaveAsWithImage => Get("SaveAsWithImage");
         public static string DefaultBcfExportFormat => Get("DefaultBcfExportFormat");
+        public static string IssueSortMode => Get("IssueSortMode");
+        public static string IssueSortCreationDateAsc => Get("IssueSortCreationDateAsc");
+        public static string IssueSortCreationDateDesc => Get("IssueSortCreationDateDesc");
+        public static string IssueSortManual => Get("IssueSortManual");
+        public static string IssueSortTitleAsc => Get("IssueSortTitleAsc");
+        public static string IssueSortStatusAsc => Get("IssueSortStatusAsc");
+        public static string IssueSortPriorityAsc => Get("IssueSortPriorityAsc");
         public static string ExportFormatBcf => Get("ExportFormatBcf");
         public static string ExportFormatBcfWithImage => Get("ExportFormatBcfWithImage");
         public static string SaveAsTooltip => Get("SaveAsTooltip");
@@ -152,6 +159,14 @@ namespace Bcfier.Localization
         public static string AddView => Get("AddView");
         public static string AttachImage => Get("AttachImage");
         public static string AttachImageTip => Get("AttachImageTip");
+        public static string AttachImageDropTitle => Get("AttachImageDropTitle");
+        public static string AttachImageDropHint => Get("AttachImageDropHint");
+        public static string AttachImagePasteBtn => Get("AttachImagePasteBtn");
+        public static string AttachImageBrowseBtn => Get("AttachImageBrowseBtn");
+        public static string AttachImageClearBtn => Get("AttachImageClearBtn");
+        public static string AttachImageConfirmBtn => Get("AttachImageConfirmBtn");
+        public static string AttachImageClipboardEmpty => Get("AttachImageClipboardEmpty");
+        public static string AttachImageFromClipboard => Get("AttachImageFromClipboard");
         public static string Attachments => Get("Attachments");
         public static string IssueDetails => Get("IssueDetails");
         public static string IssueMore => Get("IssueMore");
@@ -244,6 +259,7 @@ namespace Bcfier.Localization
         public static string CustomFieldsNoDefinitions => Get("CustomFieldsNoDefinitions");
         public static string CustomFieldsValue => Get("CustomFieldsValue");
         public static string CustomFieldsReportLevel => Get("CustomFieldsReportLevel");
+        public static string DocumentCommonFields => Get("DocumentCommonFields");
         public static string GroupBcfServer => Get("GroupBcfServer");
         public static string BcfServerBaseUrl => Get("BcfServerBaseUrl");
         public static string BcfServerLogin => Get("BcfServerLogin");
@@ -344,6 +360,9 @@ namespace Bcfier.Localization
         public static string PlanElevationPickerOpenPlan => Get("PlanElevationPickerOpenPlan");
         public static string EnlargeView => Get("EnlargeView");
         public static string DeleteView => Get("DeleteView");
+        public static string CopyViewpoint => Get("CopyViewpoint");
+        public static string CutViewpoint => Get("CutViewpoint");
+        public static string PasteViewpoint => Get("PasteViewpoint");
         public static string DeleteComment => Get("DeleteComment");
         public static string EditComment => Get("EditComment");
         public static string CommentEdited => Get("CommentEdited");

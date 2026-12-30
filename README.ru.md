@@ -18,7 +18,7 @@
 | **Windows Viewer** | Правка BCF без Revit |
 | **BCF** | Чтение 1.0–3.0 · запись 2.1 или 3.0 |
 | **Языки** | русский, английский |
-| **Версия** | 1.2.0 |
+| **Версия** | 1.3.0 |
 
 ---
 
@@ -86,6 +86,7 @@
 | [Руководство](docs/user-guide.ru.md) · [EN](docs/user-guide.md) | Таблица, поля, экспорт, Quick BCF |
 | [Доработки BCF](docs/bcf-extensions.ru.md) · [EN](docs/bcf-extensions.md) | Доп. файлы в архиве: `.sheetcam.xml`, `Documents/custom-fields.xml` |
 | [BCF Server API](docs/BCF_SERVER_API.ru.md) · [EN](docs/BCF_SERVER_API.md) | Контракт для backend |
+| [Automation API (IPC)](docs/automation-api.ru.md) · [EN](docs/automation-api.md) | Локальный Named Pipe JSON-протокол для MCP и скриптов |
 | [Сборка](docs/build.md) | Solution, конфигурации, пакеты (EN) |
 
 ---

@@ -89,40 +89,97 @@ namespace Bcfier.Bcf
                 var dir = new DirectoryInfo(bcffile.TempPath);
                 DirectoryInfo[] issueFolders = dir.GetDirectories();
                 LogTiming(sw, $"folders({issueFolders.Length})");
-                for (int i = 0; i < issueFolders.Length; i++)
+                if (issueFolders.Length <= 4)
                 {
-                    var folder = issueFolders[i];
-                    string markupFile = Path.Combine(folder.FullName, "markup.bcf");
-                    if (!File.Exists(markupFile))
-                        continue;
-
-                    ReportStage($"Чтение markup.bcf для issue {i + 1} из {issueFolders.Length}...");
-                    try
+                    for (int i = 0; i < issueFolders.Length; i++)
                     {
-                        var issue = DeserializeMarkup(markupFile);
-                        if (issue == null)
+                        var folder = issueFolders[i];
+                        string markupFile = Path.Combine(folder.FullName, "markup.bcf");
+                        if (!File.Exists(markupFile))
                             continue;
 
-                        BcfCompatibilityMapper.ApplyReadCompatibility(issue, formatVersion);
-                        LoadViewpoints(folder.FullName, issue, bcffile.ReadWarnings);
-                        BcfViewpointComponents.ApplyAuthoringToolIdsFromIssueText(issue);
-                        PrepareIssueCollections(issue, i + 1);
-                        issues.Add(issue);
+                        ReportStage($"Чтение markup.bcf для issue {i + 1} из {issueFolders.Length}...");
+                        try
+                        {
+                            var issue = DeserializeMarkup(markupFile);
+                            if (issue == null)
+                                continue;
+
+                            BcfCompatibilityMapper.ApplyReadCompatibility(issue, formatVersion);
+                            LoadViewpoints(folder.FullName, issue, bcffile.ReadWarnings);
+                            BcfViewpointComponents.ApplyAuthoringToolIdsFromIssueText(issue);
+                            PrepareIssueCollections(issue, i + 1);
+                            issues.Add(issue);
+                        }
+                        catch (Exception ex)
+                        {
+                            bcffile.ReadWarnings.Add(
+                                folder.Name + ": " + (ex.InnerException?.Message ?? ex.Message));
+                        }
                     }
-                    catch (Exception ex)
+                }
+                else
+                {
+                    // Параллельный разбор markup.bcf + .bcfv: XmlSerializer потокобезопасен,
+                    // порядок сохраняем через индексированный массив.
+                    var parsedIssues = new Markup[issueFolders.Length];
+                    var warnings = new System.Collections.Concurrent.ConcurrentBag<string>();
+                    int processed = 0;
+                    var options = new System.Threading.Tasks.ParallelOptions
                     {
-                        bcffile.ReadWarnings.Add(
-                            folder.Name + ": " + (ex.InnerException?.Message ?? ex.Message));
+                        MaxDegreeOfParallelism = Math.Max(2, Math.Min(Environment.ProcessorCount, 6))
+                    };
+
+                    System.Threading.Tasks.Parallel.For(0, issueFolders.Length, options, i =>
+                    {
+                        var folder = issueFolders[i];
+                        string markupFile = Path.Combine(folder.FullName, "markup.bcf");
+                        if (!File.Exists(markupFile))
+                            return;
+
+                        int doneCount = Interlocked.Increment(ref processed);
+                        ReportStage($"Чтение markup.bcf для issue {doneCount} из {issueFolders.Length}...");
+                        try
+                        {
+                            var issue = DeserializeMarkup(markupFile);
+                            if (issue == null)
+                                return;
+
+                            var localWarnings = new List<string>();
+                            BcfCompatibilityMapper.ApplyReadCompatibility(issue, formatVersion);
+                            LoadViewpoints(folder.FullName, issue, localWarnings);
+                            BcfViewpointComponents.ApplyAuthoringToolIdsFromIssueText(issue);
+                            PrepareIssueCollections(issue, i + 1);
+                            parsedIssues[i] = issue;
+
+                            foreach (string w in localWarnings)
+                                warnings.Add(w);
+                        }
+                        catch (Exception ex)
+                        {
+                            warnings.Add(
+                                folder.Name + ": " + (ex.InnerException?.Message ?? ex.Message));
+                        }
+                    });
+
+                    for (int i = 0; i < parsedIssues.Length; i++)
+                    {
+                        if (parsedIssues[i] != null)
+                            issues.Add(parsedIssues[i]);
                     }
 
-                    if (i % 50 == 0)
-                        LogTiming(sw, $"issue[{i}]");
+                    foreach (string w in warnings)
+                        bcffile.ReadWarnings.Add(w);
                 }
                 LogTiming(sw, "all_issues");
 
                 try
                 {
-                    bcffile.Issues = new ObservableCollection<Markup>(issues.OrderBy(x => x.Topic.Index));
+                    Bcfier.Data.IssueOrderData orderData = Bcfier.Data.IssueOrderXmlStore.Load(bcffile.TempPath);
+                    Bcfier.Data.BcfIssueSortMode defaultMode = Bcfier.Data.IssueOrderXmlStore.GetDefaultSortMode();
+                    bcffile.IssueSortMode = orderData?.SortMode ?? defaultMode;
+                    bcffile.Issues = new ObservableCollection<Markup>(
+                        Bcfier.Data.IssueOrderXmlStore.SortIssues(issues, orderData, defaultMode));
                 }
                 catch
                 {
@@ -134,6 +191,10 @@ namespace Bcfier.Bcf
                 LoadCustomFields(bcffile);
                 Bcfier.ReportTable.ReportTableXmlStore.LoadInto(bcffile);
                 LogTiming(sw, "documents");
+
+                bcffile.DiskStamp = BcfFileDiskStamp.Capture(bcfArchivePath);
+                bcffile.BaseSnapshot = BcfBaseSnapshot.Capture(bcffile);
+                bcffile.HasExternalDiskChanges = false;
 
                 ReportStage("BCF прочитан");
                 return bcffile;

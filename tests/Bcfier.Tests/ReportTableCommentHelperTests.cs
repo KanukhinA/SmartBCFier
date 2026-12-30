@@ -51,7 +51,7 @@ namespace Bcfier.Tests
     }
 
     [Fact]
-    public void CanCurrentUserContribute_RejectsAllScope_WhenAuthorEmpty()
+    public void CanCurrentUserContribute_AllowsAllScope_WhenHostAuthorEmpty()
     {
       BcfAuthorContext.GetCurrentAuthor = () => string.Empty;
       var config = new ReportTableColumnConfig
@@ -60,7 +60,9 @@ namespace Bcfier.Tests
         CommentScope = ReportTableCommentScope.All
       };
 
-      Assert.False(ReportTableCommentHelper.CanCurrentUserContribute(config, null));
+      // Пустые настройки и хост дают запасное имя пользователя Windows.
+      Assert.False(string.IsNullOrWhiteSpace(BcfAuthorContext.ResolveAuthor()));
+      Assert.True(ReportTableCommentHelper.CanCurrentUserContribute(config, null));
     }
 
     [Fact]

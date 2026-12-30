@@ -317,6 +317,9 @@
     <Setter Property="IsReadOnly" Value="True" />
     <Setter Property="AutoGenerateColumns" Value="False" />
     <Setter Property="EnableRowVirtualization" Value="True" />
+    <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+    <Setter Property="VirtualizingPanel.CacheLengthUnit" Value="Item" />
+    <Setter Property="VirtualizingPanel.CacheLength" Value="2,2" />
     <!-- Column virtualization + Star-ресайз дают рывки ширины; колонок обычно мало. -->
     <Setter Property="EnableColumnVirtualization" Value="False" />
     <!-- Попиксельный скролл (не по целой строке), виртуализация остаётся -->
@@ -362,6 +365,7 @@
                       Background="{StaticResource SpBrush.Inset}"
                       BorderBrush="{StaticResource SpBrush.BorderSubtle}"
                       BorderThickness="0,0,0,1"
+                      CornerRadius="7,7,0,0"
                       SnapsToDevicePixels="True" />
                     <Button
                       Command="{x:Static DataGrid.SelectAllCommand}"

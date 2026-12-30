@@ -42,6 +42,9 @@ namespace Bcfier.Windows
         private readonly ObservableCollection<CustomFieldDefinition> _customFieldDefs =
             new ObservableCollection<CustomFieldDefinition>();
 
+        private readonly bool _useLoadedDocumentLists;
+        private readonly string _initialLanguage;
+        private readonly BcfIssueSortMode _initialIssueSortMode;
         private string _editingLanguage;
         private bool _suppressLanguageChange;
         private bool _savedDuringSession;
@@ -49,8 +52,15 @@ namespace Bcfier.Windows
         private bool _canAccessGoogleSheets;
         private bool _canEditGoogleSheetsSettings;
 
-        public Settings()
+        /// <summary>True, если пользователь изменил режим сортировки замечаний и сохранил настройки.</summary>
+        public bool IssueSortModeChanged { get; private set; }
+
+        /// <summary>Выбранный пользователем режим сортировки замечаний.</summary>
+        public BcfIssueSortMode SelectedIssueSortMode { get; private set; }
+
+        public Settings(bool useLoadedDocumentLists = false)
         {
+            _useLoadedDocumentLists = useLoadedDocumentLists;
             Loc.ApplyCultureFromSettings();
             InitializeComponent();
             Title = Loc.SettingsTitle;
@@ -95,12 +105,16 @@ namespace Bcfier.Windows
                 UserSettings.LoadControlSettings(control);
 
             _editingLanguage = UserSettings.CurrentLanguage;
+            _initialLanguage = UserSettings.NormalizeLanguage(_editingLanguage);
             _suppressLanguageChange = true;
             LanguageCombo.SelectedIndex = _editingLanguage == "en" ? 1 : 0;
             _suppressLanguageChange = false;
 
             SelectBcfWriteVersion(UserSettings.Get(Bcfier.Bcf.BcfVersionReader.WriteVersionSettingKey));
             SelectDefaultBcfExportFormat();
+            _initialIssueSortMode = IssueOrderXmlStore.GetDefaultSortMode();
+            SelectedIssueSortMode = _initialIssueSortMode;
+            SelectIssueSortMode(_initialIssueSortMode);
             LoadTopicListsForLanguage(_editingLanguage);
             LoadServerSettings();
             UpdateGoogleSheetsTabVisibility();
@@ -204,36 +218,69 @@ namespace Bcfier.Windows
             draft["Labels"] = TopicStatusListCodec.Serialize(_labelRows);
         }
 
+        private bool ShouldUseLoadedDocumentLists(string language)
+        {
+            return _useLoadedDocumentLists
+                && string.Equals(
+                    UserSettings.NormalizeLanguage(language),
+                    _initialLanguage,
+                    StringComparison.OrdinalIgnoreCase);
+        }
+
         private void LoadTopicListsForLanguage(string language)
         {
+            bool useDocLists = ShouldUseLoadedDocumentLists(language);
             var draft = GetOrCreateDraft(language);
             foreach (var pair in _topicListControls)
             {
                 if (!draft.TryGetValue(pair.Key, out string text))
                 {
-                    text = UserSettings.GetLanguageBound(pair.Key, language);
+                    if (useDocLists && string.Equals(pair.Key, "Assignees", StringComparison.Ordinal))
+                    {
+                        string fromDoc = Globals.GetEffectiveAssigneesCsv();
+                        text = !string.IsNullOrWhiteSpace(fromDoc)
+                            ? fromDoc
+                            : UserSettings.GetLanguageBound(pair.Key, language);
+                    }
+                    else
+                    {
+                        text = UserSettings.GetLanguageBound(pair.Key, language);
+                    }
+
                     draft[pair.Key] = text;
                 }
 
                 pair.Value.Text = text ?? string.Empty;
             }
 
-            LoadNamedColorRows("Stauses", language, _statusRows);
-            LoadNamedColorRows("Types", language, _typeRows);
-            LoadNamedColorRows("Priorities", language, _priorityRows);
-            LoadNamedColorRows("Labels", language, _labelRows);
+            LoadNamedColorRows("Stauses", language, _statusRows, useDocLists);
+            LoadNamedColorRows("Types", language, _typeRows, useDocLists);
+            LoadNamedColorRows("Priorities", language, _priorityRows, useDocLists);
+            LoadNamedColorRows("Labels", language, _labelRows, useDocLists);
         }
 
-        /// <summary>Загружает цветной список из черновика или настроек; пустой — дефолты языка.</summary>
+        /// <summary>Загружает цветной список из черновика, открытого документа (Globals) или настроек; пустой — дефолты языка.</summary>
         private void LoadNamedColorRows(
             string settingsKey,
             string language,
-            ObservableCollection<TopicStatusEntry> target)
+            ObservableCollection<TopicStatusEntry> target,
+            bool useLoadedDocumentLists)
         {
             var draft = GetOrCreateDraft(language);
             if (!draft.TryGetValue(settingsKey, out string raw))
             {
-                raw = UserSettings.GetLanguageBound(settingsKey, language);
+                if (useLoadedDocumentLists)
+                {
+                    List<TopicStatusEntry> docEntries = GetLoadedDocumentEntries(settingsKey);
+                    raw = docEntries != null && docEntries.Count > 0
+                        ? TopicStatusListCodec.Serialize(docEntries)
+                        : UserSettings.GetLanguageBound(settingsKey, language);
+                }
+                else
+                {
+                    raw = UserSettings.GetLanguageBound(settingsKey, language);
+                }
+
                 draft[settingsKey] = raw;
             }
 
@@ -247,6 +294,19 @@ namespace Bcfier.Windows
                              UserSettings.GetDefaultTopicList(settingsKey, language)))
                     target.Add(entry);
             }
+        }
+
+        private static List<TopicStatusEntry> GetLoadedDocumentEntries(string settingsKey)
+        {
+            if (string.Equals(settingsKey, "Stauses", StringComparison.Ordinal))
+                return Globals.GetEffectiveStatusEntries();
+            if (string.Equals(settingsKey, "Types", StringComparison.Ordinal))
+                return Globals.GetEffectiveTypeEntries();
+            if (string.Equals(settingsKey, "Priorities", StringComparison.Ordinal))
+                return Globals.GetEffectivePriorityEntries();
+            if (string.Equals(settingsKey, "Labels", StringComparison.Ordinal))
+                return Globals.GetEffectiveLabelEntries();
+            return null;
         }
 
         private Dictionary<string, string> GetOrCreateDraft(string language)
@@ -400,6 +460,34 @@ namespace Bcfier.Windows
             string tag = item?.Tag as string;
             BcfExportFormatSettings.SetSaveWithImageByDefault(
                 !string.Equals(tag, BcfExportFormatSettings.FormatBcf, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private void SelectIssueSortMode(BcfIssueSortMode mode)
+        {
+            if (IssueSortModeCombo == null)
+                return;
+
+            string tag = mode.ToString();
+            foreach (ComboBoxItem item in IssueSortModeCombo.Items)
+            {
+                if (string.Equals(item.Tag as string, tag, StringComparison.OrdinalIgnoreCase))
+                {
+                    IssueSortModeCombo.SelectedItem = item;
+                    return;
+                }
+            }
+
+            if (IssueSortModeCombo.Items.Count > 0)
+                IssueSortModeCombo.SelectedIndex = 0;
+        }
+
+        private void SaveIssueSortMode()
+        {
+            var item = IssueSortModeCombo?.SelectedItem as ComboBoxItem;
+            BcfIssueSortMode mode = IssueOrderXmlStore.ParseSortMode(item?.Tag as string, BcfIssueSortMode.CreationDateAsc);
+            IssueOrderXmlStore.SetDefaultSortMode(mode);
+            SelectedIssueSortMode = mode;
+            IssueSortModeChanged = mode != _initialIssueSortMode;
         }
 
         private void SelectBcfWriteVersion(string version)
@@ -698,6 +786,7 @@ namespace Bcfier.Windows
             UserSettings.Set("Language", _editingLanguage);
             UserSettings.Set(Bcfier.Bcf.BcfVersionReader.WriteVersionSettingKey, GetSelectedBcfWriteVersion());
             SaveDefaultBcfExportFormat();
+            SaveIssueSortMode();
             Loc.ApplyCultureFromSettings();
             SaveServerSettings();
 

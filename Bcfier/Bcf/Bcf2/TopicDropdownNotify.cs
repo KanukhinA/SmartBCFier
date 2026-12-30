@@ -33,5 +33,26 @@ namespace Bcfier.Bcf.Bcf2
                 // Уведомление не должно ломать обновление списков
             }
         }
+
+        /// <summary>
+        /// Уведомляет привязки статуса/типа/приоритета для перекраски бейджей после смены цветов в настройках.
+        /// </summary>
+        public void NotifyTagColorsChanged()
+        {
+            try
+            {
+                PropertyChangedEventHandler handler = PropertyChanged;
+                if (handler == null)
+                    return;
+
+                handler(this, new PropertyChangedEventArgs(nameof(TopicStatus)));
+                handler(this, new PropertyChangedEventArgs(nameof(TopicType)));
+                handler(this, new PropertyChangedEventArgs(nameof(Priority)));
+            }
+            catch
+            {
+                // Уведомление не должно ломать обновление списков
+            }
+        }
     }
 }

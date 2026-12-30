@@ -64,9 +64,13 @@ namespace Bcfier.UserControls
       (d as TableCommentCell)?.Refresh();
     }
 
+    private ReportTableRow _lastRow;
+
     public void Refresh()
     {
       var row = DataContext as ReportTableRow;
+      bool rowChanged = !ReferenceEquals(_lastRow, row);
+      _lastRow = row;
       ReportTableColumnConfig config = ColumnConfig;
       if (CommentsList == null || AddPanel == null)
         return;
@@ -75,6 +79,8 @@ namespace Bcfier.UserControls
       {
         CommentsList.ItemsSource = null;
         AddPanel.Visibility = Visibility.Collapsed;
+        if (AddBox != null)
+          AddBox.Text = string.Empty;
         return;
       }
 
@@ -85,7 +91,7 @@ namespace Bcfier.UserControls
 
       bool canAdd = ReportTableCommentHelper.CanCurrentUserContribute(config, Groups);
       AddPanel.Visibility = canAdd ? Visibility.Visible : Visibility.Collapsed;
-      if (AddBox != null && !canAdd)
+      if (AddBox != null && (!canAdd || rowChanged))
         AddBox.Text = string.Empty;
     }
 

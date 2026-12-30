@@ -25,7 +25,12 @@ namespace Bcfier.Data
     {
       if (bcf == null || string.IsNullOrWhiteSpace(bcf.TempPath))
         return;
-      Save(bcf.TempPath, Globals.StatusEntries, Globals.TypeEntries, Globals.PriorityEntries, Globals.LabelEntries);
+      Save(
+        bcf.TempPath,
+        Globals.GetEffectiveStatusEntries(),
+        Globals.GetEffectiveTypeEntries(),
+        Globals.GetEffectivePriorityEntries(),
+        Globals.GetEffectiveLabelEntries());
     }
 
     public static void Save(
@@ -70,13 +75,13 @@ namespace Bcfier.Data
         return;
 
       if (loaded.Statuses.Count > 0)
-        Globals.SetStatusEntries(loaded.Statuses);
+        Globals.MergeStatusEntries(loaded.Statuses);
       if (loaded.Types.Count > 0)
-        Globals.SetTypeEntries(loaded.Types);
+        Globals.MergeTypeEntries(loaded.Types);
       if (loaded.Priorities.Count > 0)
-        Globals.SetPriorityEntries(loaded.Priorities);
+        Globals.MergePriorityEntries(loaded.Priorities);
       if (loaded.Labels.Count > 0)
-        Globals.SetLabelEntries(loaded.Labels);
+        Globals.MergeLabelEntries(loaded.Labels);
     }
 
     public static TagColorsLoadResult Load(string tempPath)

@@ -287,6 +287,10 @@ namespace Bcfier.Bcf
       EnsureTopicAttachments(issue.Topic);
       issue.Topic.Attachments.Clear();
 
+      // Быстрый выход: если в markup.bcf не было <DocumentReferences>, повторный XDocument.Load не нужен.
+      if (issue.Topic.DocumentReferences == null || issue.Topic.DocumentReferences.Length == 0)
+        return;
+
       string markupPath = Path.Combine(bcf.TempPath, issue.Topic.Guid, "markup.bcf");
       if (!File.Exists(markupPath))
       {

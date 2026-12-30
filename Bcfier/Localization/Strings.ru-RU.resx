@@ -16,6 +16,13 @@
   <data name="SaveAs" xml:space="preserve"><value>Сохранить как...</value></data>
   <data name="SaveAsWithImage" xml:space="preserve"><value>Сохранить BCF и изображение...</value></data>
   <data name="DefaultBcfExportFormat" xml:space="preserve"><value>Формат сохранения / копирования по умолчанию</value></data>
+  <data name="IssueSortMode" xml:space="preserve"><value>Сортировка замечаний</value></data>
+  <data name="IssueSortCreationDateAsc" xml:space="preserve"><value>По дате создания (сначала старые)</value></data>
+  <data name="IssueSortCreationDateDesc" xml:space="preserve"><value>По дате создания (сначала новые)</value></data>
+  <data name="IssueSortManual" xml:space="preserve"><value>Вручную (порядок в файле)</value></data>
+  <data name="IssueSortTitleAsc" xml:space="preserve"><value>По заголовку (А–Я)</value></data>
+  <data name="IssueSortStatusAsc" xml:space="preserve"><value>По статусу</value></data>
+  <data name="IssueSortPriorityAsc" xml:space="preserve"><value>По приоритету</value></data>
   <data name="ExportFormatBcf" xml:space="preserve"><value>Только BCF</value></data>
   <data name="ExportFormatBcfWithImage" xml:space="preserve"><value>BCF и изображение</value></data>
   <data name="SaveAsTooltip" xml:space="preserve"><value>Сохранить (Ctrl+S)</value></data>
@@ -66,9 +73,17 @@
   <data name="Description" xml:space="preserve"><value>Описание</value></data>
   <data name="AddComment" xml:space="preserve"><value>Добавить комментарий</value></data>
   <data name="AddCommentPlaceholder" xml:space="preserve"><value>Сообщение...</value></data>
-  <data name="AddView" xml:space="preserve"><value>Добавить вид</value></data>
+  <data name="AddView" xml:space="preserve"><value>Добавить точку обзора</value></data>
   <data name="AttachImage" xml:space="preserve"><value>Прикрепить картинку</value></data>
   <data name="AttachImageTip" xml:space="preserve"><value>Прикрепить внешнее изображение как снимок (без 3D-камеры)</value></data>
+  <data name="AttachImageDropTitle" xml:space="preserve"><value>Вставьте картинку (Ctrl+V), перетащите файл сюда или нажмите для выбора</value></data>
+  <data name="AttachImageDropHint" xml:space="preserve"><value>Поддерживаются форматы PNG, JPG, BMP, GIF, WEBP</value></data>
+  <data name="AttachImagePasteBtn" xml:space="preserve"><value>Вставить из буфера</value></data>
+  <data name="AttachImageBrowseBtn" xml:space="preserve"><value>Выбрать файл...</value></data>
+  <data name="AttachImageClearBtn" xml:space="preserve"><value>Очистить</value></data>
+  <data name="AttachImageConfirmBtn" xml:space="preserve"><value>Прикрепить</value></data>
+  <data name="AttachImageClipboardEmpty" xml:space="preserve"><value>В буфере обмена нет изображения.</value></data>
+  <data name="AttachImageFromClipboard" xml:space="preserve"><value>Из буфера обмена</value></data>
   <data name="Attachments" xml:space="preserve"><value>Вложения</value></data>
   <data name="IssueDetails" xml:space="preserve"><value>Детали</value></data>
   <data name="IssueMore" xml:space="preserve"><value>Дополнительно</value></data>
@@ -329,6 +344,7 @@
   <data name="CustomFieldsNoDefinitions" xml:space="preserve"><value>В настройках нет определений полей. Добавьте их: Настройки → Польз. поля.</value></data>
   <data name="CustomFieldsValue" xml:space="preserve"><value>Значение</value></data>
   <data name="CustomFieldsReportLevel" xml:space="preserve"><value>Отчёт</value></data>
+  <data name="DocumentCommonFields" xml:space="preserve"><value>Общие поля документа</value></data>
   <data name="GroupBcfServer" xml:space="preserve"><value>Подключение к серверу BCF</value></data>
   <data name="BcfServerBaseUrl" xml:space="preserve"><value>Адрес сервера:</value></data>
   <data name="BcfServerLogin" xml:space="preserve"><value>Логин:</value></data>
@@ -513,4 +529,7 @@
   <data name="QuickBcfSaveTooltip" xml:space="preserve"><value>Сохранить (Ctrl+S)</value></data>
   <data name="QuickBcfSaveMenuTooltip" xml:space="preserve"><value>Другие варианты сохранения</value></data>
   <data name="QuickBcfTextTool" xml:space="preserve"><value>Текст</value></data>
+  <data name="CopyViewpoint" xml:space="preserve"><value>Копировать точку обзора</value></data>
+  <data name="CutViewpoint" xml:space="preserve"><value>Вырезать точку обзора</value></data>
+  <data name="PasteViewpoint" xml:space="preserve"><value>Вставить точку обзора</value></data>
 </root>

@@ -93,7 +93,26 @@
   </DataTemplate>
   <!--  Template of the ViewComment Items  -->
   <DataTemplate x:Key="ViewCommentDataTemplate">
-    <Grid HorizontalAlignment="Stretch">
+    <Grid HorizontalAlignment="Stretch" Background="Transparent">
+      <Grid.ContextMenu>
+        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+          <MenuItem
+            Header="{x:Static loc:Loc.CopyViewpoint}"
+            Command="{x:Static data:Commands.CopyViewpoint}"
+            CommandParameter="{Binding Viewpoint}"
+            CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+          <MenuItem
+            Header="{x:Static loc:Loc.CutViewpoint}"
+            Command="{x:Static data:Commands.CutViewpoint}"
+            CommandParameter="{Binding Viewpoint}"
+            CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+          <Separator />
+          <MenuItem
+            Header="{x:Static loc:Loc.PasteViewpoint}"
+            Command="{x:Static data:Commands.PasteViewpoint}"
+            CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+        </ContextMenu>
+      </Grid.ContextMenu>
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
@@ -492,8 +511,7 @@
                   MinWidth="48"
                   Padding="10,8"
                   Tag="{Binding}"
-                  CornerRadius="{StaticResource AppRadius.Bubble}"
-                  Cursor="Hand">
+                  CornerRadius="{StaticResource AppRadius.Bubble}">
                   <Border.Style>
                     <Style TargetType="Border">
                       <Setter Property="Background" Value="{StaticResource SpBrush.ChatOther}" />
@@ -536,17 +554,44 @@
                   </Border.ContextMenu>
 
                   <Grid>
-                    <!-- Read mode -->
-                    <TextBlock
+                    <!-- Read mode: RichTextBox для выделения/копирования фрагментов текста и кликабельных ссылок на ElementId -->
+                    <RichTextBox
                       x:Name="CommentBodyText"
                       FontSize="12.5"
-                      Loaded="CommentText_OnLoaded"
-                      DataContextChanged="CommentText_OnDataContextChanged"
-                      TextWrapping="Wrap">
-                      <TextBlock.Style>
-                        <Style TargetType="TextBlock">
+                      IsReadOnly="True"
+                      IsDocumentEnabled="True"
+                      IsUndoEnabled="False"
+                      Background="Transparent"
+                      BorderThickness="0"
+                      Padding="0"
+                      Margin="0"
+                      Cursor="IBeam"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Disabled"
+                      Tag="{Binding}"
+                      PreviewMouseWheel="CommentRichText_PreviewMouseWheel"
+                      Loaded="CommentRichText_OnLoaded"
+                      DataContextChanged="CommentRichText_OnDataContextChanged">
+                      <RichTextBox.Style>
+                        <Style TargetType="RichTextBox">
                           <Setter Property="Foreground" Value="{StaticResource SpBrush.ChatOtherText}" />
+                          <Setter Property="SelectionBrush" Value="{StaticResource SpBrush.Primary}" />
                           <Setter Property="Visibility" Value="Visible" />
+                          <Setter Property="Template">
+                            <Setter.Value>
+                              <ControlTemplate TargetType="RichTextBox">
+                                <ScrollViewer
+                                  x:Name="PART_ContentHost"
+                                  Margin="0"
+                                  Padding="0"
+                                  Background="Transparent"
+                                  BorderThickness="0"
+                                  Focusable="False"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  VerticalScrollBarVisibility="Disabled" />
+                              </ControlTemplate>
+                            </Setter.Value>
+                          </Setter>
                           <Style.Triggers>
                             <DataTrigger Binding="{Binding IsMine}" Value="True">
                               <Setter Property="Foreground" Value="{StaticResource SpBrush.ChatMineText}" />
@@ -556,8 +601,35 @@
                             </DataTrigger>
                           </Style.Triggers>
                         </Style>
-                      </TextBlock.Style>
-                    </TextBlock>
+                      </RichTextBox.Style>
+                      <RichTextBox.ContextMenu>
+                        <ContextMenu
+                          DataContext="{Binding Path=PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+                          <MenuItem
+                            Click="EditComment_OnClick"
+                            Header="{x:Static loc:Loc.EditComment}"
+                            Visibility="{Binding CanModify, Converter={StaticResource BoolVisibConverter}}" />
+                          <MenuItem
+                            Click="DeleteCommentMenu_OnClick"
+                            Header="{x:Static loc:Loc.DeleteComment}"
+                            Visibility="{Binding CanModify, Converter={StaticResource BoolVisibConverter}}" />
+                          <MenuItem
+                            Click="CopyComment_OnClick"
+                            Header="{x:Static loc:Loc.CopyComment}">
+                            <MenuItem.Style>
+                              <Style TargetType="MenuItem">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Style.Triggers>
+                                  <DataTrigger Binding="{Binding IsDeleted}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                  </DataTrigger>
+                                </Style.Triggers>
+                              </Style>
+                            </MenuItem.Style>
+                          </MenuItem>
+                        </ContextMenu>
+                      </RichTextBox.ContextMenu>
+                    </RichTextBox>
 
                     <!-- Inline edit mode -->
                     <DockPanel LastChildFill="True">

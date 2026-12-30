@@ -108,7 +108,7 @@ namespace Bcfier.UserControls
 
       List<BlockVm> items = ReportTableCommentsSnapshotHelper
         .BuildUiBlocks(row.Issue, config, Groups)
-        .Select(b => ToVm(b, maxH, canAdd, state))
+        .Select(b => ToVm(b, row.Issue, maxH, canAdd, state))
         .ToList();
 
       if (canAdd && !items.Any(b => b.IsGeneral))
@@ -149,14 +149,23 @@ namespace Bcfier.UserControls
 
     private static BlockVm ToVm(
       ReportTableCommentsSnapshotHelper.UiBlock block,
+      Markup issue,
       double maxH,
       bool canAdd,
       ComposeState state)
     {
       string key = DraftKey(block.ViewpointGuid);
+      ViewPoint vp = null;
+      if (!string.IsNullOrWhiteSpace(block.ViewpointGuid) && issue?.Viewpoints != null)
+      {
+        vp = issue.Viewpoints.FirstOrDefault(v =>
+          v != null && string.Equals(v.Guid, block.ViewpointGuid, System.StringComparison.OrdinalIgnoreCase));
+      }
+
       return new BlockVm
       {
         ViewpointGuid = block.ViewpointGuid,
+        Viewpoint = vp,
         ImagePath = block.ImagePath,
         Text = block.Text,
         MaxImageHeight = maxH,
@@ -164,6 +173,39 @@ namespace Bcfier.UserControls
         DraftText = state.Drafts.TryGetValue(key, out string draft) ? draft : string.Empty,
         IsComposing = canAdd && state.ComposingKeys.Contains(key)
       };
+    }
+
+    /// <summary>
+    /// Двойной клик по приложенной картинке (viewpoint без камеры) — открыть изображение.
+    /// Снимки с камерой обрабатывает Command (OpenAssociatedView / OpenSnapshot).
+    /// </summary>
+    private void SnapshotThumb_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+      try
+      {
+        if (e.ClickCount < 2)
+          return;
+
+        if (sender is not FrameworkElement element)
+          return;
+
+        ViewPoint view = element is ICommandSource cmdSource
+          ? cmdSource.CommandParameter as ViewPoint
+          : (element.DataContext as BlockVm)?.Viewpoint;
+
+        if (view == null || view.HasCamera || !view.HasSnapshot)
+          return;
+
+        if (Commands.OpenSnapshot.CanExecute(view, this))
+          Commands.OpenSnapshot.Execute(view, this);
+
+        e.Handled = true;
+      }
+      catch (System.Exception ex)
+      {
+        e.Handled = true;
+        Bcfier.Data.Utils.ExceptionUi.Show(ex);
+      }
     }
 
     private static string DraftKey(string viewpointGuid) =>
@@ -306,6 +348,7 @@ namespace Bcfier.UserControls
       private bool _isComposing;
 
       public string ViewpointGuid { get; set; }
+      public ViewPoint Viewpoint { get; set; }
       public string ImagePath { get; set; }
       public string Text { get; set; }
       public double MaxImageHeight { get; set; }

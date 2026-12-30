@@ -72,12 +72,39 @@ namespace Bcfier.Bcf
     /// <summary>True, если у файла есть сохранённая раскладка таблицы.</summary>
     public bool HasTableLayout => TableLayout != null && TableLayout.HasColumns;
 
+    /// <summary>Режим сортировки замечаний из Documents/issue-order.xml (null — берётся из настроек).</summary>
+    public Bcfier.Data.BcfIssueSortMode? IssueSortMode { get; set; }
+
     /// <summary>Документы проекта (Documents/ + documents.xml), включая custom-fields.</summary>
     public ObservableCollection<BcfDocumentEntry> ProjectDocuments { get; } =
       new ObservableCollection<BcfDocumentEntry>();
 
     /// <summary>Стабильный Guid документа custom-fields.xml.</summary>
     public string CustomFieldsDocumentGuid { get; set; }
+
+    /// <summary>Снимок файла .bcf на диске при открытии/последнем сохранении (для совместной работы).</summary>
+    public BcfFileDiskStamp DiskStamp { get; set; }
+
+    /// <summary>Базовый снимок содержимого для трёхстороннего слияния (3-Way Merge).</summary>
+    public BcfBaseSnapshot BaseSnapshot { get; set; }
+
+    /// <summary>True, если файл на диске был изменён другим пользователем/процессом.</summary>
+    public bool HasExternalDiskChanges
+    {
+      get => _hasExternalDiskChanges;
+      set
+      {
+        if (_hasExternalDiskChanges == value)
+          return;
+        _hasExternalDiskChanges = value;
+        NotifyPropertyChanged(nameof(HasExternalDiskChanges));
+      }
+    }
+
+    /// <summary>Время последнего обнаруженного внешнего изменения файла на диске (UTC).</summary>
+    public DateTime? ExternalDiskChangeUtc { get; set; }
+
+    private bool _hasExternalDiskChanges;
 
     private string _filename;
     private bool _hasBeenSaved;

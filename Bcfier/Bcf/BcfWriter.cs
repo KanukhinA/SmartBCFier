@@ -114,9 +114,6 @@ namespace Bcfier.Bcf
                 }
             }
 
-            if (File.Exists(filename))
-                File.Delete(filename);
-
             Bcfier.CustomFields.CustomFieldsXmlStore.SaveCanonical(
                 bcffile,
                 bcffile.ReportLevelCustomFields,
@@ -124,19 +121,65 @@ namespace Bcfier.Bcf
 
             Bcfier.Data.TagColorsXmlStore.Save(bcffile);
             Bcfier.ReportTable.ReportTableXmlStore.Save(bcffile);
+            Bcfier.Data.IssueOrderXmlStore.Save(bcffile);
 
             BcfDocumentsStore.WriteForSave(bcffile, writeVersion);
 
-            ZipFile.CreateFromDirectory(
-                bcffile.TempPath,
-                filename,
-                CompressionLevel.Optimal,
-                includeBaseDirectory: false,
-                entryNameEncoding: new ZipForwardSlashEncoder());
+            // Атомарная запись: сначала пишем ZIP во временный файл рядом, затем заменяем целевой.
+            string dir = Path.GetDirectoryName(filename);
+            if (!string.IsNullOrWhiteSpace(dir) && !Directory.Exists(dir))
+                Directory.CreateDirectory(dir);
+
+            string tempZip = filename + "." + System.Diagnostics.Process.GetCurrentProcess().Id
+                + "." + Guid.NewGuid().ToString("N").Substring(0, 6) + ".tmp";
+
+            try
+            {
+                ZipFile.CreateFromDirectory(
+                    bcffile.TempPath,
+                    tempZip,
+                    CompressionLevel.Optimal,
+                    includeBaseDirectory: false,
+                    entryNameEncoding: new ZipForwardSlashEncoder());
+
+                if (File.Exists(filename))
+                {
+                    try
+                    {
+                        File.Replace(tempZip, filename, null, ignoreMetadataErrors: true);
+                    }
+                    catch
+                    {
+                        // Fallback для облачных/сетевых дисков, не поддерживающих File.Replace.
+                        File.Copy(tempZip, filename, overwrite: true);
+                        File.Delete(tempZip);
+                    }
+                }
+                else
+                {
+                    File.Move(tempZip, filename);
+                }
+            }
+            finally
+            {
+                try
+                {
+                    if (File.Exists(tempZip))
+                        File.Delete(tempZip);
+                }
+                catch
+                {
+                    // временный файл подчистится ОС
+                }
+            }
 
             bcffile.HasBeenSaved = true;
             bcffile.Filename = Path.GetFileName(filename);
             bcffile.Fullname = filename;
+            bcffile.DiskStamp = BcfFileDiskStamp.Capture(filename);
+            bcffile.BaseSnapshot = BcfBaseSnapshot.Capture(bcffile);
+            bcffile.HasExternalDiskChanges = false;
+            bcffile.ExternalDiskChangeUtc = null;
             return true;
         }
 

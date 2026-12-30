@@ -22,20 +22,19 @@
   </UserControl.Resources>
   <Grid Margin="0">
     <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" MinHeight="200" />
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
-    <Border Grid.Row="0" Style="{StaticResource SpSettingsToolBar}">
+    <Border Grid.Row="0" Margin="8,4,8,4" Style="{StaticResource SpSettingsToolBar}">
       <Grid>
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto" />
           <RowDefinition Height="Auto" />
-          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" MinHeight="140" />
         </Grid.RowDefinitions>
         <Canvas
           Name="whitespace"
-          Grid.RowSpan="8"
-          Grid.ColumnSpan="6"
+          Grid.RowSpan="3"
           Panel.ZIndex="100"
           Background="WhiteSmoke"
           Opacity=".70"
@@ -78,13 +77,13 @@
         </StackPanel>
         <Border
           Grid.Row="2"
-          Margin="0,6,0,0"
-          Height="110"
+          Margin="0,8,0,0"
+          MinHeight="160"
           Background="{StaticResource SpBrush.Inset}"
           BorderBrush="{StaticResource SpBrush.BorderSubtle}"
           BorderThickness="1"
           CornerRadius="{StaticResource AppRadius.Card}"
-          Padding="4"
+          Padding="6"
           ClipToBounds="True">
           <Image
             x:Name="SnapshotImg"
@@ -104,19 +103,23 @@
       </Grid>
     </Border>
     <Border Grid.Row="1" Margin="8,4,8,8" Style="{StaticResource SpSettingsToolBar}">
-      <Expander Header="{x:Static loc:Loc.IncludeComment}" IsExpanded="False">
+      <StackPanel>
+        <TextBlock
+          Style="{StaticResource SpSettingsSectionTitle}"
+          Text="{x:Static loc:Loc.IncludeComment}" />
+        <Border Style="{StaticResource SpSettingsSectionTitleRule}" />
         <TextBox
           x:Name="CommentBox"
-          MinHeight="40"
-          MaxHeight="72"
-          Height="48"
+          MinHeight="56"
+          MaxHeight="96"
+          Height="64"
           Margin="0,4,0,0"
           Style="{StaticResource SpSettingsTextBox}"
           HorizontalAlignment="Stretch"
           TextWrapping="Wrap"
           AcceptsReturn="True"
           VerticalScrollBarVisibility="Auto" />
-      </Expander>
+      </StackPanel>
     </Border>
   </Grid>
 </UserControl>

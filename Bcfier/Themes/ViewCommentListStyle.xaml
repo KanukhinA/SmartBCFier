@@ -5,7 +5,7 @@
     <ResourceDictionary Source="pack://application:,,,/Bcfier;component/Themes/Colors.xaml" />
     <ResourceDictionary Source="pack://application:,,,/Bcfier;component/Themes/AppTheme.xaml" />
   </ResourceDictionary.MergedDictionaries>
-  <!-- Только ViewCommList: виртуализация + пиксельный скролл. ListViewTheme (StackPanel) не трогать — им пользуется IssueList. -->
+  <!-- ViewCommList лежит внутри общего ScrollViewer карточки, поэтому без вложенного ScrollViewer. -->
   <Style x:Key="ViewCommentListViewTheme" TargetType="ListView">
     <Setter Property="SnapsToDevicePixels" Value="true" />
     <Setter Property="OverridesDefaultStyle" Value="true" />
@@ -15,19 +15,13 @@
     <Setter Property="FontSize" Value="12.5" />
     <Setter Property="Foreground" Value="{StaticResource SpBrush.Foreground}" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
-    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Visible" />
-    <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
-    <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
-    <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
-    <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
-    <Setter Property="VirtualizingPanel.CacheLengthUnit" Value="Item" />
-    <Setter Property="VirtualizingPanel.CacheLength" Value="1,1" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
     <Setter Property="MinWidth" Value="120" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="ItemsPanel">
       <Setter.Value>
         <ItemsPanelTemplate>
-          <VirtualizingStackPanel />
+          <StackPanel />
         </ItemsPanelTemplate>
       </Setter.Value>
     </Setter>
@@ -40,14 +34,7 @@
             Background="{TemplateBinding Background}"
             BorderThickness="0"
             CornerRadius="0">
-            <ScrollViewer
-              Margin="0"
-              Focusable="false"
-              CanContentScroll="True"
-              HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
-              VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
-              <ItemsPresenter />
-            </ScrollViewer>
+            <ItemsPresenter />
           </Border>
         </ControlTemplate>
       </Setter.Value>

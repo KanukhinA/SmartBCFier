@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using Bcfier.Bcf.Bcf2;
+using Bcfier.Data;
 using Bcfier.ReportTable;
 using ClosedXML.Excel;
 using ClosedXML.Excel.Drawings;
@@ -142,7 +144,215 @@ namespace Bcfier.Tests
           for (int j = i + 1; j < boxes.Count; j++)
             Assert.False(boxes[i].Intersects(boxes[j]));
         }
+
+        foreach (IXLPicture picture in sheet.Pictures)
+          Assert.True(picture.Height >= 200, $"Stacked snapshot became too small: {picture.Width}x{picture.Height}");
       }
+    }
+
+    [Fact]
+    public void ExportExcel_ManySnapshots_KeepReadableSizeAcrossContinuationRows()
+    {
+      var paths = new List<string>();
+      for (int i = 0; i < 8; i++)
+        paths.Add(CreatePng("many" + i + ".png", 640, 360));
+
+      string xlsx = Path.Combine(_tempDir, "many.xlsx");
+      var columns = new List<ReportTableColumnConfig>
+      {
+        new ReportTableColumnConfig { Kind = ReportTableColumnKind.Snapshot, Visible = true },
+        new ReportTableColumnConfig { Kind = ReportTableColumnKind.Title, Visible = true }
+      };
+      var rows = new List<ReportTableRow>
+      {
+        MakeRow(1, "Many", paths),
+        MakeRow(2, "Next", new[] { paths[0] })
+      };
+      rows[0].SetText(ReportTableColumnKind.Title, "Many");
+      rows[1].SetText(ReportTableColumnKind.Title, "Next");
+
+      var context = new ReportExportContext("many") { SnapshotMaxHeight = 320 };
+      ReportTableExporter.ExportExcel(xlsx, rows, columns, "many", null, context);
+
+      using (var workbook = new XLWorkbook(xlsx))
+      {
+        IXLWorksheet sheet = workbook.Worksheet("BCF");
+        Assert.Equal(9, sheet.Pictures.Count);
+
+        var boxes = sheet.Pictures.Select(p => MeasurePicture(sheet, p)).ToList();
+        foreach (IXLPicture picture in sheet.Pictures)
+        {
+          Assert.True(
+            picture.Height >= 200,
+            $"Snapshot shrunk too far: {picture.Width}x{picture.Height}");
+        }
+
+        for (int i = 0; i < boxes.Count; i++)
+        {
+          Assert.True(boxes[i].Bottom <= boxes[i].CellBottom + 1);
+          Assert.True(boxes[i].Right <= boxes[i].CellRight + 1);
+          for (int j = i + 1; j < boxes.Count; j++)
+            Assert.False(boxes[i].Intersects(boxes[j]), $"Pictures overlap: {boxes[i]} vs {boxes[j]}");
+        }
+
+        int firstPicRow = sheet.Pictures.Min(p => p.TopLeftCell.Address.RowNumber);
+        IXLCell title = sheet.Cell(firstPicRow, 3);
+        Assert.True(title.IsMerged(), "Issue title should merge across continuation rows.");
+        Assert.True(title.MergedRange().RowCount() > 1);
+      }
+    }
+
+    [Fact]
+    public void ExportExcel_CommentsAndSnapshot_KeepsBlockTextWithItsPicture()
+    {
+      string snap1 = CreatePng("vp1.png", 640, 360);
+      string snap2 = CreatePng("vp2.png", 640, 360);
+      string snap3 = CreatePng("vp3.png", 800, 240);
+      string xlsx = Path.Combine(_tempDir, "comments.xlsx");
+
+      var issue = new Markup(DateTime.UtcNow)
+      {
+        Topic = new Topic { Guid = Guid.NewGuid().ToString(), Title = "Issue" }
+      };
+      AddViewpointComment(issue, snap1, "Первый вид");
+      AddViewpointComment(issue, snap2, "Второй вид");
+      AddViewpointComment(issue, snap3, "Третий вид");
+
+      var columns = new List<ReportTableColumnConfig>
+      {
+        new ReportTableColumnConfig
+        {
+          Kind = ReportTableColumnKind.CommentsAndSnapshot,
+          Visible = true,
+          ShowCommentAuthor = false,
+          ShowCommentDate = false
+        },
+        new ReportTableColumnConfig { Kind = ReportTableColumnKind.Title, Visible = true }
+      };
+      var rows = new List<ReportTableRow>
+      {
+        new ReportTableRow
+        {
+          RowNumber = 1,
+          Issue = issue,
+          SnapshotPaths = new List<string> { snap1, snap2, snap3 }
+        }
+      };
+      rows[0].SetText(ReportTableColumnKind.Title, "Issue");
+
+      var context = new ReportExportContext("comments") { SnapshotMaxHeight = 320 };
+      ReportTableExporter.ExportExcel(xlsx, rows, columns, "comments", null, context);
+
+      using (var workbook = new XLWorkbook(xlsx))
+      {
+        IXLWorksheet sheet = workbook.Worksheet("BCF");
+        Assert.Equal(3, sheet.Pictures.Count);
+
+        foreach (IXLPicture picture in sheet.Pictures)
+        {
+          Assert.True(
+            picture.Height >= 120,
+            $"Comment snapshot shrunk too far: {picture.Width}x{picture.Height}");
+
+          PictureBox box = MeasurePicture(sheet, picture);
+          Assert.True(box.Bottom <= box.CellBottom + 1);
+          Assert.True(box.Right <= box.CellRight + 1);
+
+          string text = sheet.Cell(box.Row, box.Column).GetString() ?? string.Empty;
+          Assert.False(string.IsNullOrWhiteSpace(text), "Block text should sit in the same row as its snapshot.");
+        }
+
+        var texts = sheet.Pictures
+          .Select(p => sheet.Cell(p.TopLeftCell.Address.RowNumber, p.TopLeftCell.Address.ColumnNumber).GetString())
+          .ToList();
+        Assert.Contains(texts, t => t.Contains("Первый вид"));
+        Assert.Contains(texts, t => t.Contains("Второй вид"));
+        Assert.Contains(texts, t => t.Contains("Третий вид"));
+        Assert.Equal(3, texts.Distinct().Count());
+      }
+    }
+
+    [Fact]
+    public void ExportExcel_ContinuationRows_KeepConditionalFormatOnMergedIssue()
+    {
+      string previousStatuses = string.Join(",", Globals.AvailStatuses ?? Array.Empty<string>());
+      Globals.SetStatuses("Замечание,Соответствует");
+      try
+      {
+        var paths = new List<string>();
+        for (int i = 0; i < 4; i++)
+          paths.Add(CreatePng("cf" + i + ".png", 640, 360));
+
+        string xlsx = Path.Combine(_tempDir, "cf.xlsx");
+        var issue = new Markup(DateTime.UtcNow)
+        {
+          Topic = new Topic
+          {
+            Guid = Guid.NewGuid().ToString(),
+            Title = "CF",
+            TopicStatus = "Замечание"
+          }
+        };
+        foreach (string path in paths)
+          issue.Viewpoints.Add(new ViewPoint { Guid = Guid.NewGuid().ToString(), SnapshotPath = path });
+
+        var columns = new List<ReportTableColumnConfig>
+        {
+          new ReportTableColumnConfig { Kind = ReportTableColumnKind.TopicStatus, Visible = true },
+          new ReportTableColumnConfig { Kind = ReportTableColumnKind.CommentsAndSnapshot, Visible = true }
+        };
+        var rows = new List<ReportTableRow>
+        {
+          new ReportTableRow
+          {
+            RowNumber = 1,
+            Issue = issue,
+            SnapshotPaths = paths
+          }
+        };
+        rows[0].SetText(ReportTableColumnKind.TopicStatus, "Замечание");
+
+        var document = new ReportDocumentSettings
+        {
+          ShowRowNumbers = true,
+          ShowFieldBlocks = false,
+          RowColorBy = ReportRowColorBy.TopicStatus
+        };
+        var context = new ReportExportContext("cf", document) { SnapshotMaxHeight = 320 };
+        ReportTableExporter.ExportExcel(xlsx, rows, columns, "cf", null, context);
+
+        using (var workbook = new XLWorkbook(xlsx))
+        {
+          IXLWorksheet sheet = workbook.Worksheet("BCF");
+          Assert.True(sheet.Pictures.Count >= 4);
+
+          int firstPicRow = sheet.Pictures.Min(p => p.TopLeftCell.Address.RowNumber);
+          int lastPicRow = sheet.Pictures.Max(p => p.TopLeftCell.Address.RowNumber);
+          Assert.True(lastPicRow > firstPicRow, "Issue with several snapshots should continue onto extra rows.");
+          Assert.True(sheet.Cell(firstPicRow, 2).IsMerged());
+          Assert.Equal(firstPicRow, sheet.Cell(lastPicRow, 4).GetValue<int>());
+
+          IXLRange cfRange = sheet.ConditionalFormats.First().Range;
+          Assert.True(cfRange.LastRow().RowNumber() >= lastPicRow);
+        }
+      }
+      finally
+      {
+        if (!string.IsNullOrWhiteSpace(previousStatuses))
+          Globals.SetStatuses(previousStatuses);
+      }
+    }
+
+    private static void AddViewpointComment(Markup issue, string snapshotPath, string text)
+    {
+      string guid = Guid.NewGuid().ToString();
+      issue.Viewpoints.Add(new ViewPoint { Guid = guid, SnapshotPath = snapshotPath });
+      issue.Comment.Add(new Comment
+      {
+        Guid = Guid.NewGuid().ToString(),
+        Comment1 = text,
+        Viewpoint = new CommentViewpoint { Guid = guid }
+      });
     }
 
     private static ReportTableRow MakeRow(int number, string title, IEnumerable<string> snapshots)
@@ -172,7 +382,7 @@ namespace Bcfier.Tests
     {
       int column = picture.TopLeftCell.Address.ColumnNumber;
       int row = picture.TopLeftCell.Address.RowNumber;
-      Point offset = picture.GetOffset(XLMarkerPosition.TopLeft);
+      System.Drawing.Point offset = picture.GetOffset(XLMarkerPosition.TopLeft);
 
       int left = offset.X;
       for (int c = 1; c < column; c++)

@@ -221,8 +221,38 @@ namespace Bcfier.Revit
         if (!EnsureTemporaryHideIsolateOffForAddView())
           return;
 
+        // Выбор области скриншота как в Quick BCF; на время захвата скрываем панель, чтобы не загораживать модель.
+        System.Windows.Media.Imaging.BitmapSource capturedSnapshot = null;
+        bool wasVisible = IsVisible;
+        try
+        {
+          if (wasVisible)
+          {
+            Hide();
+            Dispatcher.Invoke(() => { }, DispatcherPriority.Render);
+            System.Threading.Thread.Sleep(120);
+          }
+
+          capturedSnapshot = global::Bcfier.Annotate.Capture.RegionCaptureService.CaptureRegionInteractive(
+            uiapp?.MainWindowHandle ?? IntPtr.Zero);
+        }
+        finally
+        {
+          if (wasVisible && !IsVisible)
+            Show();
+        }
+
+        // Пользователь отменил выделение области (Esc) — не открываем диалог добавления вида.
+        if (capturedSnapshot == null)
+          return;
+
         // Modeless: ShowDialog + PickObjects / GenerateViewpoint даёт вложенную модалку и зависание Revit.
-        var dialog = new AddViewRevit(issue, Bcfier.SelectedBcf().TempPath, uiapp.ActiveUIDocument)
+        var dialog = new AddViewRevit(
+          issue,
+          Bcfier.SelectedBcf().TempPath,
+          uiapp.ActiveUIDocument,
+          editingViewpoint: null,
+          preCapturedSnapshot: capturedSnapshot)
         {
           Owner = this,
           WindowStartupLocation = WindowStartupLocation.CenterScreen
@@ -283,7 +313,7 @@ namespace Bcfier.Revit
 
     /// <summary>
     /// После закрытия modeless «Добавить/править вид»: камера + Selection.
-    /// Вызывается уже вне окна — безопасно для Revit API.
+    /// Выполняется через ExternalEvent в валидном контексте Revit API.
     /// </summary>
     private void CompleteAddOrEditView(AddViewRevit dialog, Markup issue, ViewPoint editingView)
     {
@@ -292,7 +322,8 @@ namespace Bcfier.Revit
         if (dialog == null || issue == null || !dialog.AddViewConfirmed)
           return;
 
-        if (dialog.GetSelectedComponents().Length > 1000)
+        Component[] selected = dialog.GetSelectedComponents();
+        if (selected.Length > 1000)
         {
           MessageBox.Show(
             Loc.TooManyComponents,
@@ -301,7 +332,6 @@ namespace Bcfier.Revit
             MessageBoxImage.Warning);
         }
 
-        Component[] selected = dialog.GetSelectedComponents();
         ViewPoint target = editingView ?? issue.Viewpoints.LastOrDefault();
         if (target == null)
           return;
@@ -311,42 +341,58 @@ namespace Bcfier.Revit
           && dialog.AddViewControl.SnapshotWasChanged;
         bool elementsChanged = editingView != null && dialog.ElementsWereChanged;
 
-        // Правка только элементов: не переснимаем камеру с текущего вида Revit
-        // (после «Выбрать элементы» активный вид/зум уже другие).
-        if (editingView != null
-            && !snapshotChanged
-            && HasCameraData(editingView.VisInfo))
+        Action<UIApplication> completeAction = app =>
         {
-          target.VisInfo = UpdateSelectionKeepingCamera(
-            editingView.VisInfo, selected, target.Guid);
-        }
-        else
-        {
-          target.VisInfo = AttachGeneratedVisInfo(
-            uiapp.ActiveUIDocument, selected, target.Guid);
-        }
+          try
+          {
+            UIDocument uidoc = app?.ActiveUIDocument ?? uiapp?.ActiveUIDocument;
 
-        target.IsServerDirty = true;
+            // Правка только элементов: не переснимаем камеру с текущего вида Revit
+            // (после «Выбрать элементы» активный вид/зум уже другие).
+            if (editingView != null
+                && !snapshotChanged
+                && HasCameraData(editingView.VisInfo))
+            {
+              target.VisInfo = UpdateSelectionKeepingCamera(
+                editingView.VisInfo, selected, target.Guid);
+            }
+            else
+            {
+              target.VisInfo = AttachGeneratedVisInfo(
+                uidoc, selected, target.Guid);
+            }
 
-        UIDocument uidoc = uiapp.ActiveUIDocument;
-        if (issue.Header != null && issue.Header.Count > 0)
-        {
-          issue.Header[0].Filename = uidoc?.Document?.Title != null
-            ? uidoc.Document.Title
-            : Loc.Get("UnknownFilename");
-        }
+            target.IsServerDirty = true;
 
-        if (editingView != null)
-        {
-          ViewpointEditAudit.AppendChangeComment(issue, editingView, snapshotChanged, elementsChanged);
-          string snapPath = editingView.SnapshotPath;
-          editingView.SnapshotPath = null;
-          editingView.SnapshotPath = snapPath;
-        }
+            if (issue.Header != null && issue.Header.Count > 0)
+            {
+              issue.Header[0].Filename = uidoc?.Document?.Title != null
+                ? uidoc.Document.Title
+                : Loc.Get("UnknownFilename");
+            }
 
-        Bcfier.SelectedBcf().HasBeenSaved = false;
-        Bcfier.ScheduleRefreshComponentLinks();
-        Bcfier.RefreshTableIfVisible();
+            if (editingView != null)
+            {
+              ViewpointEditAudit.AppendChangeComment(issue, editingView, snapshotChanged, elementsChanged);
+              string snapPath = editingView.SnapshotPath;
+              editingView.SnapshotPath = null;
+              editingView.SnapshotPath = snapPath;
+            }
+
+            BcfFile activeBcf = Bcfier.SelectedBcf();
+            if (activeBcf != null)
+              activeBcf.HasBeenSaved = false;
+            Bcfier.ScheduleRefreshComponentLinks();
+            Bcfier.RefreshTableIfVisible();
+          }
+          catch (Exception ex)
+          {
+            RevitExceptionUi.Show(ex, editingView == null ? "Error adding a View!" : Loc.EditView);
+          }
+        };
+
+        if (!Host.RevitComponentListHost.TryRunInRevitContext(completeAction))
+          completeAction(uiapp);
       }
       catch (Exception ex)
       {
@@ -473,6 +519,8 @@ namespace Bcfier.Revit
 
     private void RevitWindow_Closed(object sender, EventArgs e)
     {
+      Dispatcher.UnhandledException -= OnDispatcherUnhandledException;
+
       if (_hwndSource == null)
         return;
       _hwndSource.RemoveHook(RevitWindowWndProc);

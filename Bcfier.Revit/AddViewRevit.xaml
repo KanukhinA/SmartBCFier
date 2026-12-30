@@ -9,11 +9,9 @@
   Icon="pack://application:,,,/Bcfier;component/Assets/SmartBcfier32.png"
   FontFamily="{DynamicResource SpFont.Ui}"
   Width="820"
-  Height="720"
-  MinWidth="760"
+  Height="740"
+  MinWidth="680"
   MinHeight="560"
-  MaxWidth="980"
-  MaxHeight="900"
   WindowStyle="None"
   ResizeMode="CanResize"
   AllowsTransparency="True"
@@ -74,48 +72,121 @@
           Background="{StaticResource SpBrush.Surface}">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" MinHeight="140" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="260" />
           </Grid.RowDefinitions>
 
-          <Border Grid.Row="0" Style="{StaticResource SpSettingsToolBar}">
-            <DockPanel LastChildFill="False">
-              <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <!-- Верхняя панель: слева кнопка выбора элементов, справа таблица выбранных -->
+          <Border Grid.Row="0" Margin="8,8,8,4" Style="{StaticResource SpSettingsToolBar}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" MinWidth="220" MaxWidth="270" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+
+              <StackPanel Grid.Column="0" VerticalAlignment="Top">
                 <TextBlock
                   Style="{StaticResource SpSettingsSectionTitle}"
                   Text="{x:Static loc:Loc.AttachElements}" />
                 <Border Style="{StaticResource SpSettingsSectionTitleRule}" />
                 <TextBlock
-                  Margin="0,2,0,0"
+                  Margin="0,2,0,10"
                   Style="{StaticResource SpSettingsMutedText}"
                   Text="{x:Static loc:Loc.SelectModelElementsPrompt}"
                   TextWrapping="Wrap" />
+                <Button
+                  HorizontalAlignment="Left"
+                  MinWidth="180"
+                  Padding="12,4"
+                  Style="{StaticResource SpAccentButton}"
+                  Content="{x:Static loc:Loc.SelectModelElements}"
+                  ToolTip="{x:Static loc:Loc.SelectModelElementsPrompt}"
+                  Click="SelectElements_Click" />
               </StackPanel>
-              <Button
-                DockPanel.Dock="Left"
-                HorizontalAlignment="Left"
-                MinWidth="180"
-                Padding="12,4"
-                Style="{StaticResource SpAccentButton}"
-                Content="{x:Static loc:Loc.SelectModelElements}"
-                ToolTip="{x:Static loc:Loc.SelectModelElementsPrompt}"
-                Click="SelectElements_Click" />
-            </DockPanel>
-          </Border>
 
-          <ctr:ElementSelectorControl
-            x:Name="ElementSelector"
-            Grid.Row="1"
-            Margin="0,2,0,0"
-            ShowSectionHeader="False"
-            UseDualListMode="True" />
+              <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,4">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel Grid.Column="0">
+                    <TextBlock
+                      Style="{StaticResource SpSettingsSectionTitle}"
+                      Text="{x:Static loc:Loc.SelectedElements}" />
+                    <Border Style="{StaticResource SpSettingsSectionTitleRule}" />
+                  </StackPanel>
+                  <Button
+                    x:Name="ClearElementsBtn"
+                    Grid.Column="1"
+                    Margin="8,0,0,4"
+                    Padding="8,1"
+                    MinHeight="22"
+                    VerticalAlignment="Top"
+                    Style="{StaticResource SpSecondaryButton}"
+                    Content="{x:Static loc:Loc.Remove}"
+                    ToolTip="{x:Static loc:Loc.MoveAllToAvailable}"
+                    Visibility="Collapsed"
+                    Click="ClearElements_Click" />
+                </Grid>
+
+                <ListView
+                  x:Name="SelectedElementsList"
+                  Grid.Row="1"
+                  Height="116"
+                  Background="{StaticResource SpBrush.Field}"
+                  SelectionMode="Extended"
+                  ScrollViewer.VerticalScrollBarVisibility="Auto"
+                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                  PreviewKeyDown="SelectedElementsList_PreviewKeyDown"
+                  MouseDoubleClick="SelectedElementsList_MouseDoubleClick"
+                  VirtualizingPanel.IsVirtualizing="True"
+                  VirtualizingPanel.VirtualizationMode="Recycling">
+                  <ListView.View>
+                    <GridView>
+                      <GridViewColumn Header="{x:Static loc:Loc.ColumnId}" Width="75" DisplayMemberBinding="{Binding AuthoringToolId}" />
+                      <GridViewColumn Header="{x:Static loc:Loc.ColumnFamily}" Width="160" DisplayMemberBinding="{Binding FamilyName}" />
+                      <GridViewColumn Header="{x:Static loc:Loc.ColumnType}" Width="180" DisplayMemberBinding="{Binding TypeName}" />
+                      <GridViewColumn Width="30">
+                        <GridViewColumn.CellTemplate>
+                          <DataTemplate>
+                            <Button
+                              Width="20"
+                              Height="20"
+                              Padding="0"
+                              Margin="0"
+                              BorderThickness="0"
+                              Background="Transparent"
+                              Foreground="{StaticResource SpBrush.Muted}"
+                              Content="×"
+                              FontSize="13"
+                              FontWeight="SemiBold"
+                              ToolTip="{x:Static loc:Loc.Remove}"
+                              Tag="{Binding}"
+                              Click="RemoveElement_Click" />
+                          </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                      </GridViewColumn>
+                    </GridView>
+                  </ListView.View>
+                </ListView>
+              </Grid>
+            </Grid>
+          </Border>
 
           <ctr:AddView
             x:Name="AddViewControl"
-            Grid.Row="2"
-            Margin="0,2,0,0"
+            Grid.Row="1"
+            Margin="0"
             HorizontalAlignment="Stretch"
-            HorizontalContentAlignment="Stretch" />
+            VerticalAlignment="Stretch"
+            HorizontalContentAlignment="Stretch"
+            VerticalContentAlignment="Stretch" />
         </Grid>
 
         <!-- Footer SP -->

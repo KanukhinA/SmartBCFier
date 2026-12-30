@@ -16,6 +16,13 @@
   <data name="SaveAs" xml:space="preserve"><value>Save as...</value></data>
   <data name="SaveAsWithImage" xml:space="preserve"><value>Save BCF and image...</value></data>
   <data name="DefaultBcfExportFormat" xml:space="preserve"><value>Default save / copy format</value></data>
+  <data name="IssueSortMode" xml:space="preserve"><value>Issue sort order</value></data>
+  <data name="IssueSortCreationDateAsc" xml:space="preserve"><value>Creation date (oldest first)</value></data>
+  <data name="IssueSortCreationDateDesc" xml:space="preserve"><value>Creation date (newest first)</value></data>
+  <data name="IssueSortManual" xml:space="preserve"><value>Manual (file order)</value></data>
+  <data name="IssueSortTitleAsc" xml:space="preserve"><value>Title (A–Z)</value></data>
+  <data name="IssueSortStatusAsc" xml:space="preserve"><value>Status</value></data>
+  <data name="IssueSortPriorityAsc" xml:space="preserve"><value>Priority</value></data>
   <data name="ExportFormatBcf" xml:space="preserve"><value>BCF only</value></data>
   <data name="ExportFormatBcfWithImage" xml:space="preserve"><value>BCF and image</value></data>
   <data name="SaveAsTooltip" xml:space="preserve"><value>Save (Ctrl+S)</value></data>
@@ -69,6 +76,14 @@
   <data name="AddView" xml:space="preserve"><value>Add View</value></data>
   <data name="AttachImage" xml:space="preserve"><value>Attach image</value></data>
   <data name="AttachImageTip" xml:space="preserve"><value>Attach an external image as a snapshot (no 3D camera)</value></data>
+  <data name="AttachImageDropTitle" xml:space="preserve"><value>Paste an image (Ctrl+V), drop a file here, or click to browse</value></data>
+  <data name="AttachImageDropHint" xml:space="preserve"><value>Supported formats: PNG, JPG, BMP, GIF, WEBP</value></data>
+  <data name="AttachImagePasteBtn" xml:space="preserve"><value>Paste from clipboard</value></data>
+  <data name="AttachImageBrowseBtn" xml:space="preserve"><value>Choose file...</value></data>
+  <data name="AttachImageClearBtn" xml:space="preserve"><value>Clear</value></data>
+  <data name="AttachImageConfirmBtn" xml:space="preserve"><value>Attach</value></data>
+  <data name="AttachImageClipboardEmpty" xml:space="preserve"><value>Clipboard does not contain an image.</value></data>
+  <data name="AttachImageFromClipboard" xml:space="preserve"><value>From clipboard</value></data>
   <data name="Attachments" xml:space="preserve"><value>Attachments</value></data>
   <data name="IssueDetails" xml:space="preserve"><value>Details</value></data>
   <data name="IssueMore" xml:space="preserve"><value>More</value></data>
@@ -329,6 +344,7 @@
   <data name="CustomFieldsNoDefinitions" xml:space="preserve"><value>No field definitions in settings. Add them under Settings → Custom fields.</value></data>
   <data name="CustomFieldsValue" xml:space="preserve"><value>Value</value></data>
   <data name="CustomFieldsReportLevel" xml:space="preserve"><value>Report</value></data>
+  <data name="DocumentCommonFields" xml:space="preserve"><value>Document fields</value></data>
   <data name="GroupBcfServer" xml:space="preserve"><value>BCF server connection</value></data>
   <data name="BcfServerBaseUrl" xml:space="preserve"><value>Server address:</value></data>
   <data name="BcfServerLogin" xml:space="preserve"><value>Login:</value></data>
@@ -513,4 +529,7 @@
   <data name="QuickBcfSaveTooltip" xml:space="preserve"><value>Save (Ctrl+S)</value></data>
   <data name="QuickBcfSaveMenuTooltip" xml:space="preserve"><value>Other save destinations</value></data>
   <data name="QuickBcfTextTool" xml:space="preserve"><value>Text</value></data>
+  <data name="CopyViewpoint" xml:space="preserve"><value>Copy viewpoint</value></data>
+  <data name="CutViewpoint" xml:space="preserve"><value>Cut viewpoint</value></data>
+  <data name="PasteViewpoint" xml:space="preserve"><value>Paste viewpoint</value></data>
 </root>

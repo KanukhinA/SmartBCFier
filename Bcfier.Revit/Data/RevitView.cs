@@ -161,46 +161,95 @@ namespace Bcfier.Revit.Data
             return true;
         }
 
+        /// <summary>
+        /// Порог числа исключений видимости: выше него не перебираем/не сериализуем десятки тысяч элементов,
+        /// чтобы не подвешивать Revit и не раздувать .bcfv.
+        /// </summary>
+        private const int MaxVisibilityExceptions = 500;
+
         private static void ApplyVisibilityComponents(
             Document doc,
             View activeView,
             string versionName,
             Components components)
         {
-            var visibleElems = new FilteredElementCollector(doc, activeView.Id)
-                .WhereElementIsNotElementType()
-                .WhereElementIsViewIndependent()
-                .Where(IsSelectableViewpointElement)
-                .Select(x => x.Id)
-                .ToList();
-
-            var hiddenElems = new FilteredElementCollector(doc)
-                .WhereElementIsNotElementType()
-                .WhereElementIsViewIndependent()
-                .Where(x => x.IsHidden(activeView)
-                    || !activeView.IsElementVisibleInTemporaryViewMode(TemporaryViewMode.TemporaryHideIsolate, x.Id))
-                .Where(IsSelectableViewpointElement)
-                .Select(x => x.Id)
-                .ToList();
-
-            components.Visibility = new ComponentVisibility();
-
-            if (visibleElems.Count > hiddenElems.Count)
+            components.Visibility = new ComponentVisibility
             {
-                components.Visibility.DefaultVisibility = true;
-                components.Visibility.DefaultVisibilitySpecified = true;
-                components.Visibility.Exceptions = hiddenElems
-                    .Select(x => ToComponent(doc, x, versionName))
-                    .ToArray();
-            }
-            else
+                DefaultVisibility = true,
+                DefaultVisibilitySpecified = true
+            };
+
+            if (doc == null || activeView == null)
+                return;
+
+            // 1) Ищем скрытые элементы хоста с ранним выходом по порогу (без чтения ElementType/имён).
+            var hiddenIds = new List<ElementId>();
+            bool hiddenExceedsLimit = false;
+            var allModelElems = new FilteredElementCollector(doc)
+                .WhereElementIsNotElementType()
+                .WhereElementIsViewIndependent();
+
+            foreach (Element elem in allModelElems)
             {
-                components.Visibility.DefaultVisibility = false;
-                components.Visibility.DefaultVisibilitySpecified = true;
-                components.Visibility.Exceptions = visibleElems
-                    .Select(x => ToComponent(doc, x, versionName))
-                    .ToArray();
+                if (!IsModelElementEligible(elem))
+                    continue;
+
+                bool hidden = false;
+                try
+                {
+                    hidden = elem.IsHidden(activeView)
+                        || !activeView.IsElementVisibleInTemporaryViewMode(
+                            TemporaryViewMode.TemporaryHideIsolate,
+                            elem.Id);
+                }
+                catch
+                {
+                    hidden = false;
+                }
+
+                if (!hidden)
+                    continue;
+
+                hiddenIds.Add(elem.Id);
+                if (hiddenIds.Count > MaxVisibilityExceptions)
+                {
+                    hiddenExceedsLimit = true;
+                    break;
+                }
             }
+
+            if (!hiddenExceedsLimit)
+            {
+                if (hiddenIds.Count > 0)
+                {
+                    components.Visibility.Exceptions = hiddenIds
+                        .Select(x => ToComponent(doc, x, versionName))
+                        .ToArray();
+                }
+                return;
+            }
+
+            // 2) Скрытых > порога (например, изолирована малая часть модели): пробуем записать видимые.
+            var visibleIds = new List<ElementId>();
+            var viewElems = new FilteredElementCollector(doc, activeView.Id)
+                .WhereElementIsNotElementType()
+                .WhereElementIsViewIndependent();
+
+            foreach (Element elem in viewElems)
+            {
+                if (!IsModelElementEligible(elem))
+                    continue;
+
+                visibleIds.Add(elem.Id);
+                if (visibleIds.Count > MaxVisibilityExceptions)
+                    return; // Слишком много и скрытых, и видимых — оставляем DefaultVisibility=true без исключений.
+            }
+
+            components.Visibility.DefaultVisibility = false;
+            components.Visibility.DefaultVisibilitySpecified = true;
+            components.Visibility.Exceptions = visibleIds
+                .Select(x => ToComponent(doc, x, versionName))
+                .ToArray();
         }
 
         private static void ApplySelectionComponents(

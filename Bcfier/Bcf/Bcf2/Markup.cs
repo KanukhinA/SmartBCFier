@@ -74,8 +74,28 @@ namespace Bcfier.Bcf.Bcf2
         this.viewpointsField = value;
         InvalidateViewComments();
         NotifyPropertyChanged("Viewpoints");
+        NotifyPropertyChanged("FirstSnapshotPath");
         NotifyPropertyChanged("ViewComments");
         NotifyPropertyChanged("GeneralCommentsBlock");
+      }
+    }
+
+    /// <summary>
+    /// Путь к первому существующему снимку среди всех точек обзора замечания (для превью в списке).
+    /// </summary>
+    [System.Xml.Serialization.XmlIgnoreAttribute()]
+    public string FirstSnapshotPath
+    {
+      get
+      {
+        if (Viewpoints == null)
+          return null;
+        foreach (var vp in Viewpoints)
+        {
+          if (vp != null && vp.HasSnapshot)
+            return vp.SnapshotPath;
+        }
+        return null;
       }
     }
     /// <summary>
@@ -205,6 +225,8 @@ namespace Bcfier.Bcf.Bcf2
       {
         Viewpoints.CollectionChanged -= ViewpointsOnCollectionChanged;
         Viewpoints.CollectionChanged += ViewpointsOnCollectionChanged;
+        foreach (var vp in Viewpoints)
+          SubscribeViewpointEvents(vp);
       }
       if (Comment != null)
       {
@@ -213,12 +235,49 @@ namespace Bcfier.Bcf.Bcf2
       }
     }
 
+    private void SubscribeViewpointEvents(ViewPoint vp)
+    {
+      if (vp == null)
+        return;
+      vp.PropertyChanged -= Viewpoint_PropertyChanged;
+      vp.PropertyChanged += Viewpoint_PropertyChanged;
+    }
+
+    private void UnsubscribeViewpointEvents(ViewPoint vp)
+    {
+      if (vp == null)
+        return;
+      vp.PropertyChanged -= Viewpoint_PropertyChanged;
+    }
+
+    private void Viewpoint_PropertyChanged(object sender, PropertyChangedEventArgs e)
+    {
+      if (e == null
+          || string.Equals(e.PropertyName, nameof(ViewPoint.SnapshotPath), StringComparison.Ordinal)
+          || string.Equals(e.PropertyName, nameof(ViewPoint.HasSnapshot), StringComparison.Ordinal))
+      {
+        NotifyPropertyChanged("FirstSnapshotPath");
+      }
+    }
+
     /// <summary>
     /// Сбрасывает кэш представления комментариев при изменении списка видов.
     /// </summary>
     private void ViewpointsOnCollectionChanged(object sender, NotifyCollectionChangedEventArgs args)
     {
+      if (args?.OldItems != null)
+      {
+        foreach (var item in args.OldItems)
+          UnsubscribeViewpointEvents(item as ViewPoint);
+      }
+      if (args?.NewItems != null)
+      {
+        foreach (var item in args.NewItems)
+          SubscribeViewpointEvents(item as ViewPoint);
+      }
+
       InvalidateViewComments();
+      NotifyPropertyChanged("FirstSnapshotPath");
       NotifyPropertyChanged("ViewComments");
       NotifyPropertyChanged("GeneralCommentsBlock");
     }

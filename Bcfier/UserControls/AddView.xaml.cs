@@ -95,6 +95,14 @@ namespace Bcfier.UserControls
       _snapshotDirty = true;
     }
 
+    public void AddViewpoint(System.Windows.Media.Imaging.BitmapSource image)
+    {
+      if (image == null)
+        return;
+      SnapshotImg.Source = image;
+      _snapshotDirty = true;
+    }
+
     /// <summary>
     /// Отменяет диалог (закрывает родительское окно с DialogResult=false).
     /// </summary>

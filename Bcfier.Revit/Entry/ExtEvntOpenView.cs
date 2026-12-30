@@ -144,6 +144,7 @@ namespace Bcfier.Revit.Entry
 
         // Нет ClippingPlanes → строим «Границу 3D» по bbox найденных элементов
         // (и для обычного «3D», и для «3D с изоляцией»).
+        bool sectionBoxFromClippingPlanes = resolvedSectionBox != null;
         if (resolvedSectionBox == null)
           resolvedSectionBox = BuildElementsBoundingBox(doc, sectionBoxTargets);
 
@@ -178,6 +179,15 @@ namespace Bcfier.Revit.Entry
           {
             cameraViewOpened = true;
             var zoom = viewpoint.OrthogonalCamera.ViewToWorldScale.ToFeet();
+
+            // Если ClippingPlanes из BCF не пересекают кадр камеры (например, застрявший SectionBox из MCP),
+            // отбрасываем чужой SectionBox, чтобы не отрезать модель в точке взгляда камеры.
+            if (sectionBoxFromClippingPlanes
+                && resolvedSectionBox != null
+                && !IsSectionBoxInCameraFrame(resolvedSectionBox, orthoOrient, viewpoint.OrthogonalCamera, zoom))
+            {
+              resolvedSectionBox = BuildElementsBoundingBox(doc, sectionBoxTargets);
+            }
 
             View3D orthoView = null;
             using (var trans = new Transaction(uidoc.Document))
@@ -732,6 +742,45 @@ namespace Bcfier.Revit.Entry
     }
 
     /// <summary>
+    /// Проверяет, пересекает ли SectionBox (из ClippingPlanes) кадр ортогональной камеры.
+    /// Если нет — ClippingPlanes относится к другому месту (например, застрявший SectionBox из MCP).
+    /// </summary>
+    private static bool IsSectionBoxInCameraFrame(
+      BoundingBoxXYZ sectionBox,
+      ViewOrientation3D orientation,
+      OrthogonalCamera camera,
+      double halfHeightFeet)
+    {
+      if (sectionBox == null || orientation?.EyePosition == null
+          || orientation.UpDirection == null || orientation.ForwardDirection == null)
+        return true;
+
+      if (halfHeightFeet < 1e-6 || double.IsNaN(halfHeightFeet))
+        return true;
+
+      XYZ up = orientation.UpDirection.Normalize();
+      XYZ forward = orientation.ForwardDirection.Normalize();
+      XYZ right = forward.CrossProduct(up);
+      if (right.IsZeroLength())
+        return true;
+      right = right.Normalize();
+
+      double aspect = 1.0;
+      if (camera != null && camera.AspectRatioSpecified && camera.AspectRatio > 0.05)
+        aspect = camera.AspectRatio;
+
+      double halfWidthFeet = halfHeightFeet * aspect;
+      if (!TryProjectBoundingBoxToViewPlane(sectionBox, up, right, out XYZ boxCenter, out double boxHalfUp, out double boxHalfRight))
+        return true;
+
+      XYZ delta = boxCenter.Subtract(orientation.EyePosition);
+      double offsetRight = Math.Abs(delta.DotProduct(right));
+      double offsetUp = Math.Abs(delta.DotProduct(up));
+      return offsetRight <= halfWidthFeet + boxHalfRight
+          && offsetUp <= halfHeightFeet + boxHalfUp;
+    }
+
+    /// <summary>
     /// Зум орто-камеры: центр = EyePosition после SetOrientation,
     /// полувысота = ViewToWorldScale, ширина — по AspectRatio если есть.
     /// </summary>
@@ -767,6 +816,42 @@ namespace Bcfier.Revit.Entry
       XYZ topLeft = center.Add(up.Multiply(halfHeightFeet)).Subtract(right.Multiply(halfWidthFeet));
       XYZ bottomRight = center.Subtract(up.Multiply(halfHeightFeet)).Add(right.Multiply(halfWidthFeet));
       return SheetCameraZoom.ZoomUiView(uidoc, view3D.Id, topLeft, bottomRight);
+    }
+
+    private static bool TryProjectBoundingBoxToViewPlane(
+      BoundingBoxXYZ box,
+      XYZ up,
+      XYZ right,
+      out XYZ center,
+      out double halfUp,
+      out double halfRight)
+    {
+      center = null;
+      halfUp = 0;
+      halfRight = 0;
+      if (box == null || box.Min == null || box.Max == null)
+        return false;
+
+      Transform transform = box.Transform ?? Transform.Identity;
+      XYZ min = box.Min;
+      XYZ max = box.Max;
+      center = transform.OfPoint(new XYZ(
+        (min.X + max.X) * 0.5,
+        (min.Y + max.Y) * 0.5,
+        (min.Z + max.Z) * 0.5));
+
+      for (int i = 0; i < 8; i++)
+      {
+        XYZ corner = transform.OfPoint(new XYZ(
+          (i & 1) == 0 ? min.X : max.X,
+          (i & 2) == 0 ? min.Y : max.Y,
+          (i & 4) == 0 ? min.Z : max.Z));
+        XYZ rel = corner.Subtract(center);
+        halfUp = Math.Max(halfUp, Math.Abs(rel.DotProduct(up)));
+        halfRight = Math.Max(halfRight, Math.Abs(rel.DotProduct(right)));
+      }
+
+      return true;
     }
 
     /// <summary>

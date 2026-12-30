@@ -5,6 +5,27 @@ All notable changes to Smart BCFier are documented here.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: `Major.Minor.Patch` (patch releases for day-to-day fixes and improvements).
 
+## [1.3.0] — 2026-12-30
+
+### Added
+
+- Three-way merge when the open `.bcf` changes on disk, with a conflict dialog when the same field was edited in both copies. Open report tabs can be merged into one file.
+- Issue sort: creation date, title, status, priority, or manual order. The choice is stored in `Documents/issue-order.xml`.
+- Attach image: paste from the clipboard (Ctrl+V), drop a file, or browse; optional annotation before the snapshot is added.
+- Copy, cut, and paste viewpoints between issues, including camera, selection, clipping, snapshot, and related comments.
+- Local Automation API over a named pipe so scripts and MCP servers can talk to a running Revit session.
+- Report card: **Document common fields** block for report-level custom fields.
+
+### Changed
+
+- Excel export keeps the snapshot slider size. If an issue does not fit Excel's row height, it continues on the next sheet rows. `CommentsAndSnapshot` writes each UI block as text plus its own snapshot.
+- PDF export splits a tall comments-and-snapshots row across pages so later authors are not dropped.
+- Snapshot, comment, and custom-field layout in the issue card and table.
+
+### Fixed
+
+- Excel export no longer shrinks a stack of snapshots to a few pixels, and pictures stay with their comments.
+
 ## [1.2.0] — 2026-12-28
 
 ### Added
@@ -117,6 +138,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versioning: `Ma
 
 - First public release of Smart BCFier (Revit 2022 / 2023 / 2025 / 2026 add-in, Windows Viewer, Setup installer).
 
+[1.3.0]: https://github.com/KanukhinA/SmartBCFier/releases/tag/v1.3.0
 [1.2.0]: https://github.com/KanukhinA/SmartBCFier/releases/tag/v1.2.0
 [1.1.2]: https://github.com/KanukhinA/SmartBCFier/releases/tag/v1.1.2
 [1.1.1]: https://github.com/KanukhinA/SmartBCFier/releases/tag/v1.1.1

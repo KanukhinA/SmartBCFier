@@ -5,6 +5,8 @@
   xmlns:themes="clr-namespace:Bcfier.Themes"
   xmlns:loc="clr-namespace:Bcfier.Localization"
   xmlns:local="clr-namespace:Bcfier.UserControls"
+  UseLayoutRounding="True"
+  SnapsToDevicePixels="True"
   FontFamily="{DynamicResource SpFont.Ui}">
   <UserControl.Resources>
     <ResourceDictionary>
@@ -12,93 +14,172 @@
         <ResourceDictionary Source="pack://application:,,,/Bcfier;component/Themes/ButtonStyles.xaml" />
       </ResourceDictionary.MergedDictionaries>
       <Style x:Key="CustomFieldRow" TargetType="Border">
-        <Setter Property="Padding" Value="0" />
-        <Setter Property="Margin" Value="{StaticResource SpSpace.FieldGap}" />
+        <Setter Property="Padding" Value="0,0,0,1" />
+        <Setter Property="Margin" Value="0,0,0,4" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="UseLayoutRounding" Value="True" />
       </Style>
-      <Style x:Key="CustomFieldValueBox" TargetType="TextBox" BasedOn="{StaticResource SpTextBox}">
+      <!-- Единый шаблон с полем описания карточки (CompactTextBoxStyle / TextPlaceholder):
+           MinHeight=30, FontSize=12.5, левый/верхний/нижний отступы 0,3 (справа 18 под кнопку удаления). -->
+      <Style x:Key="CustomFieldValueBox" TargetType="themes:TextPlaceholder" BasedOn="{StaticResource {x:Type themes:TextPlaceholder}}">
         <Setter Property="MinHeight" Value="30" />
-        <Setter Property="Padding" Value="6,3,18,3" />
+        <Setter Property="Padding" Value="0,3,18,3" />
+        <Setter Property="FontSize" Value="12.5" />
         <Setter Property="FontWeight" Value="Normal" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Placeholder" Value="" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+      </Style>
+      <Style x:Key="RemoveFieldHoverButton" TargetType="themes:ButtonIcon" BasedOn="{StaticResource IssueRowCloseButton}">
+        <Setter Property="Width" Value="14" />
+        <Setter Property="Height" Value="14" />
+        <Setter Property="MinWidth" Value="14" />
+        <Setter Property="MinHeight" Value="14" />
+        <Setter Property="IconSize" Value="6" />
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Style.Triggers>
+          <DataTrigger
+            Binding="{Binding ShowRemoveOnHover, RelativeSource={RelativeSource AncestorType=local:CustomFieldsDisplay}}"
+            Value="True">
+            <Setter Property="Visibility" Value="Visible" />
+          </DataTrigger>
+          <MultiDataTrigger>
+            <MultiDataTrigger.Conditions>
+              <Condition
+                Binding="{Binding ShowRemoveOnHover, RelativeSource={RelativeSource AncestorType=local:CustomFieldsDisplay}}"
+                Value="True" />
+              <Condition
+                Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Border}}"
+                Value="True" />
+            </MultiDataTrigger.Conditions>
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="True" />
+          </MultiDataTrigger>
+        </Style.Triggers>
       </Style>
     </ResourceDictionary>
   </UserControl.Resources>
-  <Border
-    x:Name="FieldsFrame"
-    Padding="0"
-    Background="Transparent"
-    BorderThickness="0"
-    Visibility="Collapsed">
-    <ItemsControl x:Name="ReportFieldsList">
-      <ItemsControl.ItemTemplate>
-        <DataTemplate>
-          <Border Style="{StaticResource CustomFieldRow}">
-            <Grid>
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" MinWidth="100" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
-              <TextBlock
-                Grid.Column="0"
-                Margin="0,0,8,0"
-                VerticalAlignment="Center"
-                FontSize="12"
-                FontWeight="Normal"
-                Foreground="{StaticResource SpBrush.Foreground}"
-                Text="{Binding DisplayName}" />
-              <Grid Grid.Column="1">
-                <TextBox
-                  Style="{StaticResource CustomFieldValueBox}"
-                  Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                  LostFocus="ReportValue_LostFocus" />
-                <themes:ButtonIcon
-                  Tag="{Binding}"
-                  HorizontalAlignment="Right"
+  <Grid UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <!-- Вертикальный список (табличный режим) -->
+    <Border
+      x:Name="FieldsFrame"
+      Padding="0,0,0,1"
+      Background="Transparent"
+      BorderThickness="0"
+      SnapsToDevicePixels="True"
+      Visibility="Collapsed">
+      <ItemsControl x:Name="ReportFieldsList" Grid.IsSharedSizeScope="True">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Style="{StaticResource CustomFieldRow}">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" MinWidth="100" SharedSizeGroup="CustomFieldLabelCol" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                  Grid.Column="0"
+                  Margin="0,0,8,0"
                   VerticalAlignment="Center"
-                  Margin="0,0,2,0"
-                  Panel.ZIndex="1"
-                  ToolTip="{x:Static loc:Loc.CustomFieldsRemoveDefinition}"
-                  Click="RemoveField_Click">
-                  <themes:ButtonIcon.Style>
-                    <Style TargetType="themes:ButtonIcon" BasedOn="{StaticResource IssueRowCloseButton}">
-                      <Setter Property="Width" Value="14" />
-                      <Setter Property="Height" Value="14" />
-                      <Setter Property="MinWidth" Value="14" />
-                      <Setter Property="MinHeight" Value="14" />
-                      <Setter Property="IconSize" Value="6" />
-                      <Setter Property="Visibility" Value="Collapsed" />
-                      <Setter Property="Opacity" Value="0" />
-                      <Setter Property="IsHitTestVisible" Value="False" />
-                      <Style.Triggers>
-                        <DataTrigger
-                          Binding="{Binding ShowRemoveOnHover, RelativeSource={RelativeSource AncestorType=local:CustomFieldsDisplay}}"
-                          Value="True">
-                          <Setter Property="Visibility" Value="Visible" />
-                        </DataTrigger>
-                        <MultiDataTrigger>
-                          <MultiDataTrigger.Conditions>
-                            <Condition
-                              Binding="{Binding ShowRemoveOnHover, RelativeSource={RelativeSource AncestorType=local:CustomFieldsDisplay}}"
-                              Value="True" />
-                            <Condition
-                              Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Border}}"
-                              Value="True" />
-                          </MultiDataTrigger.Conditions>
-                          <Setter Property="Opacity" Value="1" />
-                          <Setter Property="IsHitTestVisible" Value="True" />
-                        </MultiDataTrigger>
-                      </Style.Triggers>
-                    </Style>
-                  </themes:ButtonIcon.Style>
-                </themes:ButtonIcon>
+                  FontSize="12.5"
+                  FontWeight="Normal"
+                  Foreground="{StaticResource SpBrush.Foreground}"
+                  Text="{Binding DisplayName}" />
+                <Grid Grid.Column="1">
+                  <themes:TextPlaceholder
+                    Style="{StaticResource CustomFieldValueBox}"
+                    Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                    LostFocus="ReportValue_LostFocus" />
+                  <themes:ButtonIcon
+                    Tag="{Binding}"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Margin="0,0,4,0"
+                    Panel.ZIndex="1"
+                    ToolTip="{x:Static loc:Loc.CustomFieldsRemoveDefinition}"
+                    Style="{StaticResource RemoveFieldHoverButton}"
+                    Click="RemoveField_Click" />
+                </Grid>
               </Grid>
-            </Grid>
-          </Border>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
-  </Border>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+
+    <!-- Компактная горизонтальная полоса уровня документа (карточный режим) -->
+    <Border
+      x:Name="CompactFieldsFrame"
+      Padding="10,5,10,5"
+      Background="{StaticResource SpBrush.Surface}"
+      BorderBrush="{StaticResource SpBrush.BorderSubtle}"
+      BorderThickness="0,0,0,1"
+      SnapsToDevicePixels="True"
+      Visibility="Collapsed">
+      <DockPanel LastChildFill="True">
+        <TextBlock
+          DockPanel.Dock="Left"
+          Margin="0,2,10,2"
+          VerticalAlignment="Center"
+          FontSize="12"
+          FontWeight="SemiBold"
+          Foreground="{StaticResource SpBrush.Primary}"
+          Text="{x:Static loc:Loc.DocumentCommonFields}"
+          ToolTip="{x:Static loc:Loc.CustomFieldsNoneSelected}" />
+        <ItemsControl x:Name="CompactReportFieldsList">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <themes:StretchWrapPanel VerticalAlignment="Center" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border
+                Margin="0,2,10,2"
+                Padding="0,0,0,1"
+                Background="Transparent"
+                SnapsToDevicePixels="True"
+                UseLayoutRounding="True">
+                <Grid VerticalAlignment="Center">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock
+                    Grid.Column="0"
+                    Margin="0,0,6,0"
+                    VerticalAlignment="Center"
+                    FontSize="12.5"
+                    Foreground="{StaticResource SpBrush.Muted}"
+                    Text="{Binding DisplayName}" />
+                  <Grid Grid.Column="1">
+                    <themes:TextPlaceholder
+                      Style="{StaticResource CustomFieldValueBox}"
+                      MinWidth="140"
+                      HorizontalAlignment="Stretch"
+                      Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                      LostFocus="ReportValue_LostFocus" />
+                    <themes:ButtonIcon
+                      Tag="{Binding}"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Center"
+                      Margin="0,0,4,0"
+                      Panel.ZIndex="1"
+                      ToolTip="{x:Static loc:Loc.CustomFieldsRemoveDefinition}"
+                      Style="{StaticResource RemoveFieldHoverButton}"
+                      Click="RemoveField_Click" />
+                  </Grid>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
+    </Border>
+  </Grid>
 </UserControl>

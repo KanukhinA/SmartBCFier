@@ -181,6 +181,19 @@ namespace Bcfier.Themes
     {
       try
       {
+        // Если пользователь выделил фрагмент в RichTextBox — копируем именно его.
+        if (GetPlacementTarget(sender as DependencyObject) is RichTextBox rtb
+            && rtb.Selection != null
+            && !rtb.Selection.IsEmpty)
+        {
+          string selected = rtb.Selection.Text;
+          if (!string.IsNullOrEmpty(selected))
+          {
+            Clipboard.SetText(selected);
+            return;
+          }
+        }
+
         var text = TryGetCommentText(sender as DependencyObject);
         if (!string.IsNullOrEmpty(text))
           Clipboard.SetText(text);
@@ -193,60 +206,74 @@ namespace Bcfier.Themes
 
     private void CommentText_OnLoaded(object sender, RoutedEventArgs e)
     {
-      if (!(sender is TextBlock textBlock))
-        return;
-
-      TryEnableTextSelection(textBlock);
-      if (!IsCommentBodyWithElementLinks(textBlock))
-        return;
-
-      HookCommentTextBlock(textBlock);
-      ApplyCommentElementLinks(textBlock);
+      // Системные audit-строки оставляем обычным TextBlock.
     }
 
-    private void CommentText_OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    private void CommentRichText_OnLoaded(object sender, RoutedEventArgs e)
     {
-      if (sender is TextBlock textBlock && IsCommentBodyWithElementLinks(textBlock))
-        ApplyCommentElementLinks(textBlock);
+      if (!(sender is RichTextBox richTextBox))
+        return;
+
+      HookCommentRichTextBox(richTextBox);
+      ApplyCommentElementLinks(richTextBox);
+    }
+
+    private void CommentRichText_OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+      if (sender is RichTextBox richTextBox)
+      {
+        SubscribeCommentPropertyChanged(richTextBox);
+        ApplyCommentElementLinks(richTextBox);
+      }
     }
 
     /// <summary>
-    /// Клики по Id только в пузыре чата; системные audit-строки оставляем обычным Text.
+    /// Пробрасывает колесо мыши родительскому ScrollViewer, чтобы RichTextBox без скроллбаров не «заедал» прокрутку.
     /// </summary>
-    private static bool IsCommentBodyWithElementLinks(TextBlock textBlock)
+    private void CommentRichText_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-      return textBlock != null
-        && string.Equals(textBlock.Name, "CommentBodyText", StringComparison.Ordinal);
+      if (e.Handled || !(sender is UIElement element))
+        return;
+
+      DependencyObject parent = GetParentObject(element);
+      while (parent != null && !(parent is UIElement))
+        parent = GetParentObject(parent);
+
+      if (parent is UIElement parentElement)
+      {
+        e.Handled = true;
+        var wheelEvent = new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+        {
+          RoutedEvent = UIElement.MouseWheelEvent,
+          Source = sender
+        };
+        parentElement.RaiseEvent(wheelEvent);
+      }
     }
 
     /// <summary>
     /// Подписывается на смену текста комментария, чтобы обновить кликабельные Id после редактирования.
     /// </summary>
-    private static void HookCommentTextBlock(TextBlock textBlock)
+    private static void HookCommentRichTextBox(RichTextBox richTextBox)
     {
-      if (textBlock == null || (bool)textBlock.GetValue(CommentTextHookedProperty))
+      if (richTextBox == null || (bool)richTextBox.GetValue(CommentTextHookedProperty))
         return;
 
-      textBlock.SetValue(CommentTextHookedProperty, true);
-      textBlock.DataContextChanged += (_, __) =>
-      {
-        SubscribeCommentPropertyChanged(textBlock);
-        ApplyCommentElementLinks(textBlock);
-      };
-      SubscribeCommentPropertyChanged(textBlock);
+      richTextBox.SetValue(CommentTextHookedProperty, true);
+      SubscribeCommentPropertyChanged(richTextBox);
     }
 
-    private static void SubscribeCommentPropertyChanged(TextBlock textBlock)
+    private static void SubscribeCommentPropertyChanged(RichTextBox richTextBox)
     {
-      var previous = textBlock.GetValue(CommentPropertySourceProperty) as Comment;
-      var previousHandler = textBlock.GetValue(CommentPropertyHandlerProperty) as PropertyChangedEventHandler;
+      var previous = richTextBox.GetValue(CommentPropertySourceProperty) as Comment;
+      var previousHandler = richTextBox.GetValue(CommentPropertyHandlerProperty) as PropertyChangedEventHandler;
       if (previous != null && previousHandler != null)
         previous.PropertyChanged -= previousHandler;
 
-      textBlock.SetValue(CommentPropertySourceProperty, null);
-      textBlock.SetValue(CommentPropertyHandlerProperty, null);
+      richTextBox.SetValue(CommentPropertySourceProperty, null);
+      richTextBox.SetValue(CommentPropertyHandlerProperty, null);
 
-      if (!(textBlock.DataContext is Comment comment))
+      if (!(richTextBox.DataContext is Comment comment))
         return;
 
       PropertyChangedEventHandler handler = (_, args) =>
@@ -258,67 +285,122 @@ namespace Bcfier.Themes
           return;
         }
 
-        ApplyCommentElementLinks(textBlock);
+        ApplyCommentElementLinks(richTextBox);
       };
 
       comment.PropertyChanged += handler;
-      textBlock.SetValue(CommentPropertySourceProperty, comment);
-      textBlock.SetValue(CommentPropertyHandlerProperty, handler);
+      richTextBox.SetValue(CommentPropertySourceProperty, comment);
+      richTextBox.SetValue(CommentPropertyHandlerProperty, handler);
     }
 
     /// <summary>
-    /// Рисует текст комментария: Solibri [Имя:Тип:Id](guid) — кликабельные ссылки на ElementId.
+    /// Рисует текст комментария в RichTextBox: выделение/копирование участков текста + кликабельные ссылки Solibri.
     /// </summary>
-    private static void ApplyCommentElementLinks(TextBlock textBlock)
+    private static void ApplyCommentElementLinks(RichTextBox richTextBox)
     {
-      if (textBlock == null)
+      if (richTextBox == null)
         return;
 
-      string text = (textBlock.DataContext as Comment)?.Comment1;
-      if (text == null && textBlock.Text != null)
-        text = textBlock.Text;
+      string text = (richTextBox.DataContext as Comment)?.Comment1 ?? string.Empty;
 
-      text = text ?? string.Empty;
-      textBlock.Text = null;
-      textBlock.Inlines.Clear();
+      var paragraph = new Paragraph
+      {
+        Margin = new Thickness(0),
+        TextAlignment = TextAlignment.Left
+      };
 
-      // Windows Viewer: Id только как текст, без ссылок на модель.
       if (!BcfHostCapabilities.SupportsSelectInModel)
       {
-        textBlock.Inlines.Add(new Run(text));
-        return;
+        paragraph.Inlines.Add(new Run(text));
       }
-
-      IReadOnlyList<BcfViewpointComponents.ElementIdTextHint> hints =
-        BcfViewpointComponents.ParseElementIdTextHints(text);
-
-      if (hints.Count == 0)
+      else
       {
-        textBlock.Inlines.Add(new Run(text));
-        return;
-      }
+        IReadOnlyList<BcfViewpointComponents.ElementIdTextHint> hints =
+          BcfViewpointComponents.ParseElementIdTextHints(text);
 
-      int lastIndex = 0;
-      foreach (BcfViewpointComponents.ElementIdTextHint hint in hints)
-      {
-        if (hint.Index > lastIndex)
-          textBlock.Inlines.Add(new Run(text.Substring(lastIndex, hint.Index - lastIndex)));
-
-        var link = new Hyperlink(new Run(hint.Text))
+        if (hints.Count == 0)
         {
-          Tag = hint.ElementId,
-          ToolTip = Loc.SelectInModelTip,
-          Cursor = Cursors.Hand,
-          TextDecorations = TextDecorations.Underline
-        };
-        link.Click += CommentElementLink_OnClick;
-        link.RequestNavigate += (_, args) => args.Handled = true;
-        textBlock.Inlines.Add(link);
-        lastIndex = hint.Index + hint.Length;
+          paragraph.Inlines.Add(new Run(text));
+        }
+        else
+        {
+          int lastIndex = 0;
+          foreach (BcfViewpointComponents.ElementIdTextHint hint in hints)
+          {
+            if (hint.Index > lastIndex)
+              paragraph.Inlines.Add(new Run(text.Substring(lastIndex, hint.Index - lastIndex)));
+
+            var link = new Hyperlink(new Run(hint.Text))
+            {
+              Tag = hint.ElementId,
+              ToolTip = Loc.SelectInModelTip,
+              Cursor = Cursors.Hand,
+              TextDecorations = TextDecorations.Underline
+            };
+            link.Click += CommentElementLink_OnClick;
+            link.RequestNavigate += (_, args) => args.Handled = true;
+            paragraph.Inlines.Add(link);
+            lastIndex = hint.Index + hint.Length;
+          }
+
+          if (lastIndex < text.Length)
+            paragraph.Inlines.Add(new Run(text.Substring(lastIndex)));
+        }
       }
 
-      if (lastIndex < text.Length)
-        textBlock.Inlines.Add(new Run(text.Substring(lastIndex)));
+      var doc = new FlowDocument(paragraph)
+      {
+        PagePadding = new Thickness(0),
+        FontFamily = richTextBox.FontFamily,
+        FontSize = richTextBox.FontSize
+      };
+      richTextBox.Document = doc;
+
+      // Подгоняем ширину коротких пузырей по тексту; длинные переносятся по MaxWidth родителя (340 - padding 20 = 320).
+      const double maxBubbleTextWidth = 318.0;
+      double measuredWidth = MeasureCommentTextWidth(richTextBox, text);
+      if (measuredWidth > 0 && measuredWidth < maxBubbleTextWidth)
+        richTextBox.Width = Math.Ceiling(measuredWidth) + 8;
+      else
+        richTextBox.Width = maxBubbleTextWidth;
+    }
+
+    private static double MeasureCommentTextWidth(RichTextBox richTextBox, string text)
+    {
+      if (string.IsNullOrEmpty(text))
+        return 24;
+
+      try
+      {
+        var typeface = new Typeface(
+          richTextBox.FontFamily,
+          richTextBox.FontStyle,
+          richTextBox.FontWeight,
+          richTextBox.FontStretch);
+        double dpi = VisualTreeHelper.GetDpi(richTextBox).PixelsPerDip;
+        double maxLineWidth = 0;
+        string[] lines = text.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.None);
+        foreach (string line in lines)
+        {
+          if (string.IsNullOrEmpty(line))
+            continue;
+          var ft = new FormattedText(
+            line,
+            System.Globalization.CultureInfo.CurrentCulture,
+            FlowDirection.LeftToRight,
+            typeface,
+            richTextBox.FontSize,
+            Brushes.Black,
+            dpi);
+          if (ft.WidthIncludingTrailingWhitespace > maxLineWidth)
+            maxLineWidth = ft.WidthIncludingTrailingWhitespace;
+        }
+        return maxLineWidth;
+      }
+      catch
+      {
+        return 0;
+      }
     }
 
     private static void CommentElementLink_OnClick(object sender, RoutedEventArgs e)

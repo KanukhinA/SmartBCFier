@@ -142,6 +142,8 @@ namespace Bcfier.Bcf
 
         /// <summary>
         /// Тихое автосохранение на диск без диалога и без открытия Explorer.
+        /// Если файл на диске изменён другим пользователем — НЕ перезаписывает его молча,
+        /// а помечает HasExternalDiskChanges для безопасного 3-Way Merge.
         /// </summary>
         public bool TryAutoSaveToDisk(BcfFile bcffile)
         {
@@ -150,18 +152,98 @@ namespace Bcfier.Bcf
                 if (bcffile == null || bcffile.Issues == null || bcffile.Issues.Count == 0)
                     return false;
 
-                foreach (var issue in bcffile.Issues)
-                    BcfIssueHelper.SyncLabelsToTopic(issue.Topic);
-
                 string path = ResolveAutoSavePath(bcffile);
                 if (string.IsNullOrWhiteSpace(path))
                     return false;
 
-                return BcfWriter.Save(bcffile, path);
+                if (BcfFileDiskStamp.HasChangedOnDisk(path, bcffile.DiskStamp, out DateTime? writeUtc))
+                {
+                    bcffile.ExternalDiskChangeUtc = writeUtc;
+                    bcffile.HasExternalDiskChanges = true;
+                    return false;
+                }
+
+                foreach (var issue in bcffile.Issues)
+                    BcfIssueHelper.SyncLabelsToTopic(issue.Topic);
+
+                using (BcfFileWriteLock.TryAcquire(path, timeoutMs: 2500))
+                {
+                    // Повторная проверка под lock: вдруг кто-то успел дописать за доли секунды.
+                    if (BcfFileDiskStamp.HasChangedOnDisk(path, bcffile.DiskStamp, out DateTime? writeUtc2))
+                    {
+                        bcffile.ExternalDiskChangeUtc = writeUtc2;
+                        bcffile.HasExternalDiskChanges = true;
+                        return false;
+                    }
+
+                    return BcfWriter.Save(bcffile, path);
+                }
             }
             catch
             {
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// Подтягивает внешние изменения из файла на диске через 3-Way Merge без потери локальных правок.
+        /// </summary>
+        public bool TryPullExternalChanges(BcfFile bcffile, Window owner, out BcfMergeResult mergeResult)
+        {
+            mergeResult = null;
+            if (bcffile == null || string.IsNullOrWhiteSpace(bcffile.Fullname) || !File.Exists(bcffile.Fullname))
+                return false;
+
+            BcfFile remote = null;
+            try
+            {
+                remote = BcfReader.Open(bcffile.Fullname);
+                if (remote == null)
+                    return false;
+
+                BcfReader.ApplyGlobalsFromTemp(remote);
+                mergeResult = BcfThreeWayMerger.Merge(bcffile, remote);
+
+                if (mergeResult.HasConflicts)
+                {
+                    var dialog = new Windows.BcfMergeConflictWindow(mergeResult.Conflicts);
+                    if (owner != null)
+                        dialog.Owner = owner;
+
+                    if (dialog.ShowDialog() != true)
+                        return false;
+
+                    foreach (BcfMergeConflict conflict in mergeResult.Conflicts)
+                        conflict.Apply();
+                }
+
+                foreach (Markup issue in bcffile.Issues)
+                {
+                    if (issue?.Topic == null)
+                        continue;
+                    AddOpenValue(Globals.OpenStatuses, issue.Topic.TopicStatus);
+                    AddOpenValue(Globals.OpenTypes, issue.Topic.TopicType);
+                    AddOpenValue(Globals.OpenPriorities, issue.Topic.Priority);
+                    AddOpenValue(Globals.OpenAssignees, issue.Topic.AssignedTo);
+                    if (issue.Topic.Labels != null)
+                    {
+                        foreach (string label in issue.Topic.Labels)
+                            AddOpenValue(Globals.OpenLabels, label);
+                    }
+                }
+
+                UpdateDropdowns();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ExceptionUi.Show(ex);
+                return false;
+            }
+            finally
+            {
+                if (remote != null && !string.IsNullOrWhiteSpace(remote.TempPath))
+                    Utils.DeleteDirectory(remote.TempPath);
             }
         }
 
@@ -251,11 +333,8 @@ namespace Bcfier.Bcf
             // extensions/tag-colors трогают Globals — только с UI после фонового Open.
             BcfReader.ApplyGlobalsFromTemp(newbcf);
 
-            BcfFiles.Add(newbcf);
-            SelectedReportIndex = BcfFiles.Count - 1;
-            if (newbcf.Issues.Any())
-                newbcf.SelectedIssue = newbcf.Issues.First();
-
+            // Сначала готовим события, метки, Globals.Open* и коллекции дропдаунов нового файла
+            // ДО привязки к UI, чтобы избежать шторма WPF-уведомлений.
             foreach (var issue in newbcf.Issues)
             {
                 issue.RegisterEvents();
@@ -273,6 +352,14 @@ namespace Bcfier.Bcf
                         AddOpenValue(Globals.OpenLabels, label);
                 }
             }
+
+            PopulateDropdownsForFile(newbcf, forceNotifyColors: false);
+
+            if (newbcf.Issues.Any())
+                newbcf.SelectedIssue = newbcf.Issues.First();
+
+            BcfFiles.Add(newbcf);
+            SelectedReportIndex = BcfFiles.Count - 1;
         }
 
         public void CloseFile(BcfFile bcf)
@@ -281,6 +368,11 @@ namespace Bcfier.Bcf
             {
                 _bcfFiles.Remove(bcf);
                 Utils.DeleteDirectory(bcf.TempPath);
+                if (_bcfFiles.Count == 0)
+                {
+                    Globals.ClearOpenValues();
+                    Globals.LoadFromUserSettings();
+                }
             }
             catch (Exception ex)
             {
@@ -301,30 +393,50 @@ namespace Bcfier.Bcf
             try
             {
                 if (reloadFromSettings)
+                {
+                    Globals.ClearOpenValues();
                     Globals.LoadFromUserSettings();
+                }
 
                 foreach (var bcf in BcfFiles)
-                {
-                    foreach (var issue in bcf.Issues)
-                    {
-                        if (issue?.Topic == null)
-                            continue;
-
-                        string selectedLabel = issue.Topic.SelectedLabels?.FirstOrDefault()
-                            ?? issue.Topic.Labels?.FirstOrDefault();
-
-                        RefreshCollection(issue.Topic.TopicStatusesCollection, Globals.AvailStatuses, issue.Topic.TopicStatus);
-                        RefreshCollection(issue.Topic.TopicTypesCollection, Globals.AvailTypes, issue.Topic.TopicType);
-                        RefreshCollection(issue.Topic.PrioritiesCollection, Globals.AvailPriorities, issue.Topic.Priority);
-                        RefreshCollection(issue.Topic.LabelsCollection, Globals.AvailLabels, selectedLabel);
-                        RefreshCollection(issue.Topic.AssigneesCollection, Globals.AvailAssignees, issue.Topic.AssignedTo);
-                        issue.Topic.NotifyDropdownCollectionsChanged();
-                    }
-                }
+                    PopulateDropdownsForFile(bcf, forceNotifyColors: reloadFromSettings);
             }
             catch
             {
                 // подавляем ошибки настроек
+            }
+        }
+
+        private static void PopulateDropdownsForFile(BcfFile bcf, bool forceNotifyColors)
+        {
+            if (bcf?.Issues == null || bcf.Issues.Count == 0)
+                return;
+
+            List<string> availStatuses = Globals.AvailStatuses.Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+            List<string> availTypes = Globals.AvailTypes.Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+            List<string> availPriorities = Globals.AvailPriorities.Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+            List<string> availLabels = Globals.AvailLabels.Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+            List<string> availAssignees = Globals.AvailAssignees.Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+
+            foreach (var issue in bcf.Issues)
+            {
+                if (issue?.Topic == null)
+                    continue;
+
+                string selectedLabel = issue.Topic.SelectedLabels?.FirstOrDefault()
+                    ?? issue.Topic.Labels?.FirstOrDefault();
+
+                bool changed = false;
+                changed |= RefreshCollection(issue.Topic.TopicStatusesCollection, availStatuses, issue.Topic.TopicStatus);
+                changed |= RefreshCollection(issue.Topic.TopicTypesCollection, availTypes, issue.Topic.TopicType);
+                changed |= RefreshCollection(issue.Topic.PrioritiesCollection, availPriorities, issue.Topic.Priority);
+                changed |= RefreshCollection(issue.Topic.LabelsCollection, availLabels, selectedLabel);
+                changed |= RefreshCollection(issue.Topic.AssigneesCollection, availAssignees, issue.Topic.AssignedTo);
+
+                if (changed || forceNotifyColors)
+                    issue.Topic.NotifyDropdownCollectionsChanged();
+                if (forceNotifyColors)
+                    issue.Topic.NotifyTagColorsChanged();
             }
         }
 
@@ -339,10 +451,39 @@ namespace Bcfier.Bcf
             target.Add(value);
         }
 
-        private static void RefreshCollection(ObservableCollection<string> target, IEnumerable<string> source, string selected)
+        private static bool RefreshCollection(ObservableCollection<string> target, IList<string> source, string selected)
         {
             if (target == null)
-                return;
+                return false;
+
+            // Быстрая проверка: если состав коллекции уже совпадает с целевым — не мутируем и не шлём CollectionChanged.
+            bool hasSelectedInSource = !string.IsNullOrWhiteSpace(selected) && source != null && source.Contains(selected);
+            int expectedCount = (source?.Count ?? 0) + (!string.IsNullOrWhiteSpace(selected) && !hasSelectedInSource ? 1 : 0);
+            if (target.Count == expectedCount)
+            {
+                bool same = true;
+                int idx = 0;
+                if (!string.IsNullOrWhiteSpace(selected) && !hasSelectedInSource)
+                {
+                    if (target[idx++] != selected)
+                        same = false;
+                }
+
+                if (same && source != null)
+                {
+                    for (int i = 0; i < source.Count; i++)
+                    {
+                        if (target[idx + i] != source[i])
+                        {
+                            same = false;
+                            break;
+                        }
+                    }
+                }
+
+                if (same)
+                    return false;
+            }
 
             for (int i = target.Count - 1; i >= 0; i--)
             {
@@ -350,14 +491,19 @@ namespace Bcfier.Bcf
                     target.RemoveAt(i);
             }
 
-            foreach (var item in source ?? Enumerable.Empty<string>())
+            if (source != null)
             {
-                if (string.IsNullOrWhiteSpace(item))
-                    continue;
+                foreach (var item in source)
+                {
+                    if (string.IsNullOrWhiteSpace(item))
+                        continue;
 
-                if (item != selected || !target.Contains(item))
-                    target.Add(item);
+                    if (item != selected || !target.Contains(item))
+                        target.Add(item);
+                }
             }
+
+            return true;
         }
 
         private static IEnumerable<BcfFile> OpenBcfDialog()
@@ -411,8 +557,42 @@ namespace Bcfier.Bcf
                 foreach (var issue in bcffile.Issues)
                     BcfIssueHelper.SyncLabelsToTopic(issue.Topic);
 
-                if (!BcfWriter.Save(bcffile, filename))
-                    return false;
+                using (BcfFileWriteLock.TryAcquire(filename, timeoutMs: 8000))
+                {
+                    if (BcfFileDiskStamp.HasChangedOnDisk(filename, bcffile.DiskStamp, out _))
+                    {
+                        BcfFile remote = null;
+                        try
+                        {
+                            remote = BcfReader.Open(filename);
+                            if (remote != null)
+                            {
+                                BcfReader.ApplyGlobalsFromTemp(remote);
+                                BcfMergeResult merged = BcfThreeWayMerger.Merge(bcffile, remote);
+                                if (merged.HasConflicts)
+                                {
+                                    var dialog = new Windows.BcfMergeConflictWindow(merged.Conflicts);
+                                    if (Application.Current?.MainWindow != null && Application.Current.MainWindow.IsVisible)
+                                        dialog.Owner = Application.Current.MainWindow;
+
+                                    if (dialog.ShowDialog() != true)
+                                        return false;
+
+                                    foreach (BcfMergeConflict conflict in merged.Conflicts)
+                                        conflict.Apply();
+                                }
+                            }
+                        }
+                        finally
+                        {
+                            if (remote != null && !string.IsNullOrWhiteSpace(remote.TempPath))
+                                Utils.DeleteDirectory(remote.TempPath);
+                        }
+                    }
+
+                    if (!BcfWriter.Save(bcffile, filename))
+                        return false;
+                }
 
                 if (saveImageAlongside)
                     TrySaveSnapshotsAlongside(bcffile, filename);

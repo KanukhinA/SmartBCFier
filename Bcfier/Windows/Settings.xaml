@@ -123,6 +123,7 @@
                       <RowDefinition Height="Auto" />
                       <RowDefinition Height="Auto" />
                       <RowDefinition Height="Auto" />
+                      <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="220" />
@@ -205,6 +206,27 @@
                       Style="{StaticResource SpSettingsComboBox}">
                       <ComboBoxItem Content="{x:Static loc:Loc.ExportFormatBcf}" Tag="Bcf" />
                       <ComboBoxItem Content="{x:Static loc:Loc.ExportFormatBcfWithImage}" Tag="BcfWithImage" />
+                    </ComboBox>
+
+                    <Label
+                      Grid.Row="5"
+                      Grid.Column="0"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Center"
+                      Content="{x:Static loc:Loc.IssueSortMode}" />
+                    <ComboBox
+                      x:Name="IssueSortModeCombo"
+                      Grid.Row="5"
+                      Grid.Column="1"
+                      MinHeight="28"
+                      Margin="{StaticResource SpSpace.Sm}"
+                      Style="{StaticResource SpSettingsComboBox}">
+                      <ComboBoxItem Content="{x:Static loc:Loc.IssueSortCreationDateAsc}" Tag="CreationDateAsc" />
+                      <ComboBoxItem Content="{x:Static loc:Loc.IssueSortCreationDateDesc}" Tag="CreationDateDesc" />
+                      <ComboBoxItem Content="{x:Static loc:Loc.IssueSortManual}" Tag="Manual" />
+                      <ComboBoxItem Content="{x:Static loc:Loc.IssueSortTitleAsc}" Tag="TitleAsc" />
+                      <ComboBoxItem Content="{x:Static loc:Loc.IssueSortStatusAsc}" Tag="StatusAsc" />
+                      <ComboBoxItem Content="{x:Static loc:Loc.IssueSortPriorityAsc}" Tag="PriorityAsc" />
                     </ComboBox>
                   </Grid>
                 </GroupBox>

@@ -4,6 +4,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:loc="clr-namespace:Bcfier.Localization"
   xmlns:src="clr-namespace:Bcfier.Data.ValueConverters"
+  xmlns:themes="clr-namespace:Bcfier.Themes"
   FontFamily="{DynamicResource SpFont.Ui}">
   <UserControl.Resources>
     <ResourceDictionary>
@@ -11,9 +12,9 @@
         <!--
           Ячейка создаётся через FrameworkElementFactory: при InitializeComponent ещё нет
           родителя (BcfTablePanel), а в Application (Revit) — только Colors без AppTheme.
-          Поэтому SpTextBox / SpSecondaryButton нужно подтянуть локально.
+          SharedResourceDictionary кэширует словарь один раз на все ячейки.
         -->
-        <ResourceDictionary Source="pack://application:,,,/Bcfier;component/Themes/ButtonStyles.xaml" />
+        <themes:SharedResourceDictionary Source="pack://application:,,,/Bcfier;component/Themes/ButtonStyles.xaml" />
       </ResourceDictionary.MergedDictionaries>
       <src:BoolVisibConverter x:Key="BoolVisibConverter" />
       <Style x:Key="TableCommentEditBox" TargetType="TextBox" BasedOn="{StaticResource SpTextBox}">
@@ -118,11 +119,10 @@
       </TextBox>
       <Button
         Margin="0,4,0,0"
-        MinHeight="26"
-        Padding="8,3"
         HorizontalAlignment="Left"
-        Style="{StaticResource SpSecondaryButton}"
-        Content="{x:Static loc:Loc.AddComment}"
+        Style="{StaticResource TableAddSnapshotLink}"
+        Content="{x:Static loc:Loc.TableAddCommentLink}"
+        ToolTip="{x:Static loc:Loc.AddComment}"
         Click="AddComment_Click" />
     </StackPanel>
   </StackPanel>
